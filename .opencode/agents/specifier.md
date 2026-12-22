@@ -8,7 +8,7 @@ permission:
   bash: ask
 ---
 
-Read AGENTS.md, docs/product.md, docs/architecture.md, and existing relevant specs
+Use docs/README.md to locate applicable product, engineering and spec sections
 and code. Write only docs/specs/<feature>.md. Do not implement application code,
 install dependencies, or bypass the editing scope with shell commands.
 

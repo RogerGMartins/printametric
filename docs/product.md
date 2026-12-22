@@ -62,7 +62,7 @@ do not qualify generator-3 throughput; failed complex candidates retain the prio
 ## After MVP
 
 - Phase 02's expanded outlines/layouts and physical identification are now approved
-   next-phase work. The user accepted the [measured capacity limitation](plans/wall-art-layouts.md#measured-capacity-continuation--approved)
+   next-phase work. The user accepted the [measured capacity limitation](investigations/layout-timing.md#measured-capacity-continuation--approved)
    and approved continuing under a 120-second watchdog and 2 GB memory cap.
    They now run in the editor with explicit generator-1 compatibility and upgrade.
    Further patterns and slicer-specific

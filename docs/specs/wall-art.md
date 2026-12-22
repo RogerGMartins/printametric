@@ -3,7 +3,7 @@
 Status: **Phases 01/02 implemented; phase 03 approved and integrated, qualification in progress.**
 Later phases remain unapproved. The [core plan](../plans/wall-art-core.md) freezes
 schema/generator 1/1, its ranges, first-slice C4 limits, minima and qualification
-profile. Its [checkpoint](../plans/wall-art-core.md#implementation-checkpoint--2026-11-02)
+profile. Its [checkpoint](../qa/wall-art-core.md#implementation-checkpoint--2026-11-02)
 records its historical evidence. Current phase-02/03 evidence and limits belong to
 their [layout](../plans/wall-art-layouts.md) and [surface](../plans/wall-art-shape-surface.md) plans.
 Collaboration mode: freedom to draft. Date: 2026-11-02.
@@ -322,7 +322,7 @@ message and reproducible version/budget context, not raw kernel stacks in UI.
 Phase-02 decisions approved on 2026-11-02 are recorded in
 [its owning spec](wall-art-layouts.md#approved-decisions--2026-11-02) and
 [technical plan](../plans/wall-art-layouts.md). The later
-[capacity continuation](../plans/wall-art-layouts.md#measured-capacity-continuation--approved)
+[capacity continuation](../investigations/layout-timing.md#measured-capacity-continuation--approved)
 accepts the recorded timing limitation: 4000 is a hard ceiling, not a guaranteed
 capacity; report completed measurements and preserve the prior design on timeout. The v2
 parameter-only file limit remains 1 MiB; 16 MiB is reserved for later embedded assets.
@@ -343,7 +343,7 @@ every combination fits. Report which combined budget fails before expensive work
 | Input normalized contour vertices | 4096 | 100,000 across generated footprints; asset limits also apply |
 | Tessellation | 100,000 triangles/part; 500,000 total | 100,000/part; 2,000,000 total |
 | CAD operations counted before scheduling | 10,000 | 200,000 |
-| Estimated geometry job memory | 256 MiB | V2: 2 GB estimated aggregate and measured process peak; see the [approved memory revision](../plans/wall-art-layouts.md#memory-revision--2-gb-approved) |
+| Estimated geometry job memory | 256 MiB | V2: 2 GB estimated aggregate and measured process peak; see the [approved memory revision](../investigations/layout-timing.md#memory-revision--2-gb-approved) |
 | Generation timeout | 30 s | 120 s |
 | Project file bytes before parsing | 1 MiB | 16 MiB including embedded assets |
 | Active CAD jobs | 1 plus latest queued candidate | same; export pins at most one extra accepted result |

@@ -6,7 +6,7 @@ subtask: true
 
 Design the UI for this spec or feature: $ARGUMENTS
 
-Read the feature spec and docs/architecture.md. Add or update a UI design section
+Read relevant UI requirements and shell contracts via docs/README.md. Update the UI section
 in docs/specs/<feature>.md: layout, visual direction, control labels and units,
 keyboard behavior, narrow-screen adaptation, and loading/error/export states.
 Include a simple text wireframe and map UI decisions to acceptance criteria.

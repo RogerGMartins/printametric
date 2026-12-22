@@ -5,6 +5,8 @@ agent: build
 
 Create a pull request for: $ARGUMENTS
 
+Use only the selected task rows and linked QA evidence for background.
+
 This invocation authorizes a commit, push, and PR for the stated scope. Accept
 file paths or a completed task, plus optional title/body guidance. If arguments
 omit scope, use the completed task in this conversation. Ask only if the intended

@@ -1,7 +1,7 @@
 # Wall art 01 — canonical generator and first exports
 
 Status: **Implemented and locally verified — 2026-11-02.** See the
-[implementation checkpoint](../plans/wall-art-core.md#implementation-checkpoint--2026-11-02)
+[implementation checkpoint](../qa/wall-art-core.md#implementation-checkpoint--2026-11-02)
 for acceptance evidence and remaining manual/platform limits.
 Authority: [suite C1–C4](wall-art.md). Acceptance prefix: `WA-CORE`.
 

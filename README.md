@@ -11,7 +11,7 @@ restores OS following; only the theme preference persists across reloads.
 Design now has validated CAD generation, an interactive preview, local JSON
 save/load, and selected STEP/STL/3MF exports. Print layout and Assembly remain
 unavailable. Help/About include keyboard support, the exact license and CAD notices.
-See the [shape/surface implementation plan](docs/plans/wall-art-shape-surface.md) for verification.
+See the [shape/surface QA record](docs/qa/wall-art-shape-surface.md) for verification.
 
 Open **Workspace settings** to edit Surface, Shape, Layout and identification. Enter or leave a field
 to apply valid values. Revert discards drafts; invalid inputs retain the last valid
@@ -61,9 +61,9 @@ finishes, select **Release downloaded file** before exporting again. Temporary
 files are not saved projects; a later explicit export cleans abandoned files.
 
 The standalone UI studies and comparison page are retired. Open `/` on the dev or
-preview server below. See the [Gridline implementation checkpoint](docs/plans/gridline-application.md)
+preview server below. See the [Gridline implementation checkpoint](docs/qa/gridline-application.md)
 for current verification and remaining screen-reader/physical-device gaps. Earlier
-[T6 evidence](docs/plans/website-foundation.md#t6-checkpoint--2026-10-31) describes the previous UI.
+[T6 evidence](docs/qa/website-foundation.md#t6-checkpoint--2026-10-31) describes the previous UI.
 
 ## Develop
 
@@ -89,7 +89,7 @@ npm run preview
 Preview normally uses `http://localhost:4173` and is for local verification,
 not production hosting. `npm run build` typechecks the app and creates `dist/`.
 Use `npm run typecheck:app` for browser types or `npm run typecheck` for Node/tooling
-types. See [development notes](docs/development.md#application-checks-and-debugging).
+types. See [development notes](docs/guides/debugging.md#application-checks-and-debugging).
 Browser installation is needed after `npm ci` on a new machine or a Playwright
 upgrade. The shared check runs Node regressions and Chromium journeys against
 served production output and the development build.
@@ -129,7 +129,7 @@ Commands are workflow entry points; agents are the roles executing them.
 and planning. `/spec`, `/design`, `/verify`, and `/review` invoke their specialists.
 Specialists can be addressed directly without creating a command for each role.
 
-Review the technical plan in `docs/plans/<feature>.md` after `/plan-implementation`.
+Review the [technical plan](docs/plans/README.md) and [tasks](docs/tasks/README.md) after `/plan-implementation`.
 Request changes or approve it and run `/implement`. Planning does not start coding.
 
 ## Project documents
@@ -138,6 +138,7 @@ Request changes or approve it and run `/implement`. Planning does not start codi
 - [Editor capabilities and design findings](docs/editor-capability-findings.md)
 - [Product direction](docs/product.md)
 - [Application stack and architecture](docs/architecture.md)
+- [Documentation by task](docs/README.md)
 - [Development workflow and tooling](docs/development.md)
 - [Contributing](CONTRIBUTING.md)
 
@@ -160,7 +161,7 @@ Dependabot checks npm dependencies and GitHub Actions weekly.
 
 For ChatGPT-connected PR reviews, use the official Codex GitHub integration.
 Repository review guidance is in `AGENTS.md`; account connection and automatic
-reviews must be enabled in Codex. See [setup instructions](docs/development.md#codex-pull-request-reviews).
+reviews must be enabled in Codex. See [setup instructions](docs/guides/delivery.md#codex-pull-request-reviews).
 
 The application is intended for owner-managed hosting with portable build
 artifacts. Hosting, a domain, and deployment automation will be chosen when the

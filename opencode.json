@@ -1,5 +1,5 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "share": "disabled",
-  "instructions": ["docs/development.md"]
+  "tool_output": {"max_lines": 1500, "max_bytes": 40960}
 }

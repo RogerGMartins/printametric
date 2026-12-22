@@ -1,37 +1,37 @@
 # Wall art 03 — shape and surface relief
 
-Status: **Implemented and verified through P7 under the accepted bounded-generation contract (2026-11-10). See the [integrated evidence](../plans/wall-art-shape-surface.md#integrated-production-qualification--2026-11-10) for checks and measured limits.**
+Status: **Implemented and verified through P7 under the accepted bounded-generation contract (2026-11-10). See the [integrated evidence](../qa/wall-art-shape-surface.md#integrated-production-qualification--2026-11-10) for checks and measured limits.**
 Depends on [02](wall-art-layouts.md). Authority: [C1–C4](wall-art.md).
 Acceptance prefix: `WA-SHAPE`. Saved schema/generator: `3/3`.
 
-The approved center comparison has [measured results and native views](../plans/wall-art-shape-surface.md#center-comparison-results--formula-not-selected).
+The approved center comparison has [measured results and native views](../investigations/surface-trials.md#center-comparison-results--formula-not-selected).
 The historical comparison retains its linear default. Generator 3 uses the accepted C2 center;
-the [bounded construction checkpoint](../plans/wall-art-shape-surface.md#c2-construction-checkpoint--triangle-blocker-resolved)
+the [bounded construction checkpoint](../investigations/surface-trials.md#c2-construction-checkpoint--triangle-blocker-resolved)
 resolves its remaining triangle failure. Final acceptance is recorded below.
 
-The [R3 progress checkpoint](../plans/wall-art-shape-surface.md#r3-progress--area-native-footprints-and-assembled-starter)
+The [R3 progress checkpoint](../investigations/surface-moments.md#r3-progress--area-native-footprints-and-assembled-starter)
 records the implemented subsets, rejected containment case, starter views and
-independent exports. The [contour and identification checkpoint](../plans/wall-art-shape-surface.md#r3-progress--contours-planes-anchors-and-bare-identification)
+independent exports. The [contour and identification checkpoint](../investigations/surface-moments.md#r3-progress--contours-planes-anchors-and-bare-identification)
 adds bounded capability evidence for native sloping caps, anchor fallback and
-no-plinth cuts. The [Ridges and Dome contour checkpoint](../plans/wall-art-shape-surface.md#r3-progress--ridges-and-dome-contour-moments)
+no-plinth cuts. The [Ridges and Dome contour checkpoint](../investigations/surface-moments.md#r3-progress--ridges-and-dome-contour-moments)
 adds bounded crease/disk-edge integration and native planar-top evidence.
-The [shared-gate timing investigation](../plans/wall-art-shape-surface.md#shared-gate-resolution--windows-idle-standby)
+The [shared-gate timing investigation](../investigations/surface-moments.md#shared-gate-resolution--windows-idle-standby)
 identified Windows idle standby; the complete gate passes with a scoped keep-awake request.
-The [Spiral contour checkpoint](../plans/wall-art-shape-surface.md#r3-progress--spiral-contour-moments)
+The [Spiral contour checkpoint](../investigations/surface-moments.md#r3-progress--spiral-contour-moments)
 adds bounded center/join integration and explicit provisional-C2 planar fixtures.
-The [continuous footprint checkpoint](../plans/wall-art-shape-surface.md#r3-progress--continuous-native-footprints)
-adds native Wave caps on clipped contours. The [compact-boundary checkpoint](../plans/wall-art-shape-surface.md#spiral-control-net-blocker--resolved-for-the-retained-fixtures)
+The [continuous footprint checkpoint](../investigations/surface-footprints.md#r3-progress--continuous-native-footprints)
+adds native Wave caps on clipped contours. The [compact-boundary checkpoint](../investigations/surface-footprints.md#spiral-control-net-blocker--resolved-for-the-retained-fixtures)
 resolves the two retained Spiral control-net failures within the existing limits.
-The [expanded continuous-family checkpoint](../plans/wall-art-shape-surface.md#r3-progress--expanded-continuous-families)
-adds five family matrices and compact Spiral charts. The [phase-aligned center checkpoint](../plans/wall-art-shape-surface.md#spiral-center-tessellation--phase-aligned-charts)
-resolves the retained hexagonal center's mesh-budget failure. The [continuous identification checkpoint](../plans/wall-art-shape-surface.md#r3-progress--continuous-identification-and-final-solid-handoff)
+The [expanded continuous-family checkpoint](../investigations/surface-footprints.md#r3-progress--expanded-continuous-families)
+adds five family matrices and compact Spiral charts. The [phase-aligned center checkpoint](../investigations/surface-footprints.md#spiral-center-tessellation--phase-aligned-charts)
+resolves the retained hexagonal center's mesh-budget failure. The [continuous identification checkpoint](../investigations/surface-assembly.md#r3-progress--continuous-identification-and-final-solid-handoff)
 adds seven-family no-plinth engraving/Map-only cases and shape-anchor/export checks.
-The [native assembly checkpoint](../plans/wall-art-shape-surface.md#r3-progress--native-assemblies-and-volume-reference)
+The [native assembly checkpoint](../investigations/surface-assembly.md#r3-progress--native-assemblies-and-volume-reference)
 adds seven-part clearance, retained-source and final-export checks, and corrects
 an inaccurate non-adaptive CAD volume reference for thin curved parts.
-The [fractional-profile review fix](../plans/wall-art-shape-surface.md#pr-review--fractional-side-profile-endpoint)
+The [fractional-profile review fix](../investigations/surface-assembly.md#pr-review--fractional-side-profile-endpoint)
 adds finite endpoint bounds and native regression coverage below curvature two.
-The [complete P2 review package](../plans/wall-art-shape-surface.md#p2-review-package--ready-for-the-required-decision)
+The [complete P2 review package](../investigations/surface-assembly.md#p2-review-package--ready-for-the-required-decision)
 contains the three starters, every family/top mode, physical-scale and bare-material
 cases, independent readers/slicer checks and a retained-design browser probe.
 Its error ledger is conditional on native-kernel numerical tolerances, not an
@@ -147,14 +147,14 @@ approval stop before P3–P7 production integration. The technical proposals and
 curvature remain provisional. Production startup and public saved-file dispatch
 remain on the existing versions during this investigation.
 
-The [native construction checkpoint](../plans/wall-art-shape-surface.md#implementation-checkpoint--native-construction-blocker)
+The [native construction checkpoint](../investigations/surface-trials.md#implementation-checkpoint--native-construction-blocker)
 records 18 rejected Spiral/Ridges/Dome boundary fixtures out of 126. The current
 smooth-patch route does not meet the proposed deviation limit at those regions.
 P1 remains incomplete; the user approved its boundary-aware construction revision
 on 2026-11-03 under the plan's failed-gate rule. Neither diagnostic passes nor the new
 regressions approve curvature, formulas, global error bounds or the P2 visuals.
 
-The approved revision's [later checkpoint](../plans/wall-art-shape-surface.md#revised-construction-checkpoint--spiral-tessellation-blocker)
+The approved revision's [later checkpoint](../investigations/surface-trials.md#revised-construction-checkpoint--spiral-tessellation-blocker)
 records bounded numerical patches and valid native solids in 36 cases, with 33
 valid meshes and three narrow Spiral-center mesh failures. R2 remains incomplete;
 R3/P2 have not passed. The subsequent smoother-center comparison was approved;

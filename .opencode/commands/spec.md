@@ -6,7 +6,7 @@ subtask: true
 
 Specify this feature: $ARGUMENTS
 
-Read AGENTS.md, docs/product.md, docs/development.md, and docs/architecture.md.
+Use docs/README.md to locate only applicable product, engineering and spec sections.
 Inspect existing code and follow the specifier's contract and acceptance format.
 Write docs/specs/<feature>.md with problem, user flow, scope, parameter contracts,
 acceptance criteria, edge cases, test plan, and unresolved decisions. Distinguish

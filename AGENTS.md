@@ -7,27 +7,21 @@ wall art. Read docs/product.md before product work. The repository is publicly
 visible but personal-use source-available, not OSI open source. Preserve LICENSE
 and the owner's commercial-hosting rights.
 
+## Progressive context
+
+Start with [the index](docs/README.md) and applicable nested AGENTS.md files.
+Search headings, acceptance IDs and symbols first. Read only the relevant contract,
+task, decisions and source. Never load whole plans, specs, QA histories or generated
+artifacts by default. Current contracts override historical observations. Summarize
+passing checks; retrieve detailed logs for failures or on request. Link evidence.
+
 ## Engineering
 
-- Prefer the smallest working vertical slice and installed dependencies.
-- Apply KISS (keep it simple): favor direct, readable code, clear names, small
-  focused functions, and explicit data flow. Add abstractions or dependencies only
-  for a current need; avoid speculative frameworks and premature optimization.
-- Separate the application shell (`src/app/`), each tool (`src/tools/<tool>/`),
-  and tool-independent code (`src/shared/`). Follow the dependency rules in
-  docs/architecture.md; keep tool-specific behavior with its tool.
-- Comment module purpose and non-obvious behavior, constraints, units, and reasons
-  for decisions. Explain public contracts where types alone are insufficient.
-  Keep comments current; do not narrate obvious statements or leave dead code.
-- Make failures easy to reproduce and diagnose: explicit error paths, useful
-  context, testable logic, and documented debugging steps. Keep debug fixtures out
-  of production and never log secrets or full user designs by default.
-- Maintain concise technical documentation with code changes: architecture and
-  data flow in docs/architecture.md, setup/test/debug steps in docs/development.md,
-  and tool-specific contracts beside their feature documentation. Use diagrams
-  when they clarify behavior; link to the source of truth instead of duplicating it.
-- Follow docs/architecture.md: TypeScript, React, Vite, and Three.js/React Three
-  Fiber. Keep printable geometry independent of the UI and renderer.
+- Keep it simple (KISS). Prefer small readable slices and installed dependencies.
+  Separate shell, tools and shared modules per [architecture](docs/architecture.md).
+  Document non-obvious constraints, explicit failures and debugging steps alongside
+  changes. Keep contracts, engineering notes and guides current. Never log secrets
+  or full designs by default.
 - Keep geometry deterministic and independent of UI state. Use millimeters,
   explicit seeds, bounded parameters, and versioned saved designs.
 - Preview and export must share geometry. Reject invalid inputs before expensive
@@ -44,24 +38,17 @@ and the owner's commercial-hosting rights.
 
 ### Writing and visual explanations (all agents)
 
-Use clear technical English inspired by ASD-STE100, about 80% of its strictness.
-Do not claim formal compliance. Use short sentences, active voice, familiar
-words, and one main idea per sentence. Use the same term for the same concept.
-Keep necessary technical names, code identifiers, units, and precise constraints.
-Define unfamiliar terms. Avoid jargon, idioms, filler, and long paragraphs.
-
-Use a diagram, wireframe, or image when it explains a flow, layout, structure, or
-relationship more clearly than prose. Prefer simple Markdown/Mermaid or text
-diagrams when sufficient. Include a short text explanation for accessibility.
-Do not add decorative visuals or repeat the full diagram in prose. Do not invoke
-billable image generation without explicit permission.
+Use concise ASD-STE100-inspired English (about 80%, no compliance claim).
+Keep identifiers, units and constraints precise. Use simple accessible diagrams
+when clearer than prose. No billable images without explicit permission.
 
 Use built-in build/plan for routine work. Use specifier, frontend, geometry, qa,
 and reviewer agents
 when requested or when the user explicitly asks for delegated work. Do not
 spawn agents automatically. Load skills only when their descriptions match.
 Use /spec, /design (UI changes), /plan-implementation, /implement, /verify, /review,
-and /ship for the development lifecycle. Planning writes the technical plan and
+and /ship for the development lifecycle. Use project-planning for linked plans
+and tasks. A reviewed inline plan suffices for small fixes. Planning writes the plan and
 stops for user review; implementation requires approval of that plan. Invoking a
 specialist command explicitly requests that
 agent for its task; it does not authorize a nested fan-out of other agents.

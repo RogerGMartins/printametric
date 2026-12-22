@@ -33,7 +33,7 @@ with explicit upgrade. This approval does not establish measured capacity.
    Chromium process group plus controller, not only a worker heap.
   The 512-part point is an internal checkpoint. The user subsequently accepted the
   measured timing limitation and approved continued implementation; see the
-  [capacity continuation](../plans/wall-art-layouts.md#measured-capacity-continuation--approved).
+  [capacity continuation](../investigations/layout-timing.md#measured-capacity-continuation--approved).
   4000 is a hard ceiling, not a throughput guarantee. Timeout must retain the prior
   valid design; never accept a partially generated model or silently reduce its size.
 - The user subsequently approved the

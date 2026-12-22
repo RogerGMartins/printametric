@@ -5,7 +5,7 @@ description: Use when implementing or validating parametric generators, wall-art
 
 # Parametric model workflow
 
-1. Read the feature spec. Define millimeters, axes, finite numeric bounds, integer
+1. Find relevant sections via docs/specs/README.md. Define millimeters, axes, finite numeric bounds, integer
    counts, seed behavior, and a saved-design version. Validate imported data as
    untrusted input; reject unknown versions and excessive generation requests.
 2. Build deterministic CAD solids with Replicad/OpenCascade, independent of UI
