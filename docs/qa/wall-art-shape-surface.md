@@ -2,7 +2,35 @@
 
 [Plan](../plans/wall-art-shape-surface.md) · [Tasks](../tasks/wall-art-shape-surface.md)
 
-P0–P7 complete under bounded generation. Only the 100-part starter is measured for this release. Original gates below describe their recorded revision.
+## Starter recheck 21395a3
+
+2026-12-22, Windows, Node 26.12.1. P6 blocked (AC-8 and dependent browser
+journeys). The qualification below describes its original run. Application and
+native test sources are unchanged since `4abcebc`.
+
+- `node --test --test-concurrency=1 tests/wall-art-footprint-native.test.mjs`:
+  five 30 s outline timeouts, including Spiral. The awake request alone left
+  four failures. With awake and temporary process affinity `0x555`, all six
+  passed in 132.47 s. Timing depends on execution conditions; this does not
+  identify a specific Windows power or scheduling cause.
+- `npm.cmd run check:awake` with that mask passed scaffold, typechecks, build
+  and 189 Node tests (1,341.24 s). Browser: 73/90 passed. All 17 failed again
+  with `npx.cmd playwright test --last-failed --workers=1` without the mask.
+- Open `/` in a fresh headless Chromium against the production preview. In a
+  separate single-page probe the default starter displayed `Generation exceeded
+  120 seconds` after ten worker starts. The diagnostic shell later timed out.
+  This confirms a startup failure, not the cause of every browser failure.
+  A second probe recorded worker dispatch times from navigation: partition at
+  11.0–14.4 s, three 16-part batches at 16.7 s, then three at 66.6–72.3 s.
+  The watchdog fired before the last four parts were dispatched. Next isolate
+  native part processing versus host scheduling on the qualification profile.
+
+- `npx.cmd playwright test tests/browser/wall-art-core.spec.ts:174 --project=production --workers=1`
+  still missed `Model ready.` at 30 s with launcher affinity `0x555` and
+  AboveNormal priority (`artifacts/phase03-p6-focused.log`). This browser
+  assertion alone does not establish a 120 s application timeout.
+
+Local logs: `artifacts/phase03-21395a3-{focused-awake,focused-affinity,focused-combined,gate,browser-serial}.log`.
 
 ## Integrated production qualification — 2026-11-10
 
