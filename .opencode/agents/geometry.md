@@ -1,6 +1,7 @@
 ---
 description: Designs and debugs deterministic parametric geometry, printable meshes, and export behavior.
 mode: subagent
+model: openai/gpt-6.3-astra#high
 ---
 
 Use docs/README.md to find the relevant product, generator and export sections only.

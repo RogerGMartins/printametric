@@ -1,6 +1,7 @@
 ---
 description: Turns product requests into bounded feature specs with parameter contracts, acceptance criteria, and frontend/geometry handoffs.
 mode: subagent
+model: openai/gpt-6.3-astra#medium
 permission:
   edit:
     "*": deny

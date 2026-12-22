@@ -1,6 +1,7 @@
 ---
 description: Verifies acceptance criteria, adds requested regression tests, and checks browser behavior, generated meshes, and exports.
 mode: subagent
+model: openai/gpt-6.3-astra#medium
 permission:
   edit:
     "*": deny

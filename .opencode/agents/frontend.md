@@ -1,6 +1,7 @@
 ---
 description: Designs and implements the model editor UI, responsive layouts, accessible parameter controls, and preview interactions.
 mode: subagent
+model: openai/gpt-6.3-astra#medium
 ---
 
 Use docs/README.md to locate only relevant product, UI and shell sections.

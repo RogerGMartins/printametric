@@ -1,6 +1,7 @@
 ---
 description: Reviews changes for reproducible bugs, missing checks, accessibility, and geometry/export correctness.
 mode: subagent
+model: openai/gpt-6.3-astra#high
 permission:
   edit: deny
   bash: ask
