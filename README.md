@@ -4,6 +4,7 @@ A self-hostable website with browser-based parametric 3D model tools.
 
 Wall art includes [colour bands, presets and room preview](docs/specs/wall-art-editor.md). See [verification limits](docs/qa/wall-art-editor.md).
 Use [Projects](docs/guides/projects.md) to save in this browser, recover drafts, download backups and share designs.
+Use [Frame](docs/guides/frame.md) to evaluate a pocketed backing and export a fit coupon.
 The wall-art tool creates modular panels with seven surface families, four outlines
 and five cell layouts.
 

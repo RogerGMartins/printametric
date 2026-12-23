@@ -58,10 +58,16 @@ export function drawingComponents(drawing: Drawing): PlanarComponent[] {
  * in the pinned Replicad version. Offset failure is never an implicit exclusion. */
 export function insetComponent(kernel: Kernel, source: PlanarComponent, distance: number): PlanarComponent[] {
   if (!Number.isFinite(distance) || distance <= 0) throw new DesignError('PARAMETER', 'Inset distance must be positive.');
+  return offsetComponent(kernel,source,-distance);
+}
+
+/** Positive distances expand a contour. Keep the oriented face on curved offsets. */
+export function offsetComponent(kernel: Kernel, source: PlanarComponent, delta: number): PlanarComponent[] {
+  if (!Number.isFinite(delta) || !delta) throw new DesignError('PARAMETER','Expected a nonzero offset.');
   const operation = new kernel.BRepOffsetAPI_MakeOffset(source.face.wrapped, kernel.GeomAbs_JoinType.GeomAbs_Intersection, false);
   const result: PlanarComponent[] = [];
   try {
-    operation.Perform(-distance, 0);
+    operation.Perform(delta, 0);
     if (!operation.IsDone()) throw new DesignError('CONTOUR_OFFSET', 'The native inset failed. The candidate has not been accepted.');
     const shape = operation.Shape();
     try {
@@ -80,7 +86,7 @@ export function insetComponent(kernel: Kernel, source: PlanarComponent, distance
     } finally { shape.delete(); }
     // IsDone with an empty result is a successful complete erosion. The caller
     // must record it as a zero-area exclusion, rather than silently losing a cell.
-    if (result.reduce((sum, part) => sum + part.area, 0) >= source.area) throw new DesignError('CONTOUR_OFFSET', 'The native inset did not reduce the contour.');
+    if ((result.reduce((sum, part) => sum + part.area, 0)-source.area)*delta<=0) throw new DesignError('CONTOUR_OFFSET', 'The native offset did not change area in the requested direction.');
     return result.sort(componentOrder);
   } catch (error) { for (const part of result) part.face.delete(); throw error; }
   finally { operation.delete(); }

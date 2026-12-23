@@ -53,6 +53,7 @@ records the accepted native-CAD checkpoint and integrated qualification status.
 Generator 4 adds [movement](specs/wall-art-movement.md) to the same starter.
 New designs use schema 5 with generator 4 for [colours and presets](specs/wall-art-editor.md).
 [Projects](guides/projects.md) are local to the browser. Download a project file to keep a separate copy.
+The optional [frame](guides/frame.md) supports CAD evaluation. Mounting strength and wall installation remain unqualified.
 Up to eight points direct the tips while the bases stay fixed. See the
 [measured limits](qa/wall-art-movement.md). Failed candidates retain the prior design.
 

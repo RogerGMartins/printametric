@@ -13,7 +13,7 @@ import { WallArtClient } from './worker-client.ts';
 import type { exportLayout } from './layout-export.ts';
 
 function assign(definition:DesignDefinition,result:ModelResult){
-  if(definition.modelSchemaVersion!==5)return result;
+  if(!('palette' in definition))return result;
   const {palette,parameters:{width,height}}=definition;
   return {...result,parts:result.parts.map(part=>{
     if(!Number.isFinite(part.surfaceMean))throw new DesignError('SAMPLE','Missing surface sample. Regenerate the design.');
@@ -24,7 +24,7 @@ function assign(definition:DesignDefinition,result:ModelResult){
 export interface AcceptedDefinition {
   definition:DesignDefinition;result:ModelResult;originalBytes:Uint8Array|null;layout:LayoutSnapshot|null;
 }
-export type UpgradePreview=LayoutSnapshot & {definition:Extract<DesignDefinition,{generatorVersion:3|4}>;source:AcceptedDefinition;
+export type UpgradePreview=LayoutSnapshot & {definition:Extract<DesignDefinition,{generatorVersion:3|4|5}>;source:AcceptedDefinition;
   correspondence:ReturnType<typeof upgradePartCorrespondence>};
 export interface DesignSnapshot {
   accepted:AcceptedDefinition|null;status:'starting'|'generating'|'ready'|'recovering'|'failed';
@@ -56,10 +56,10 @@ export class DesignClient {
   start(){this.submit({modelSchemaVersion:5,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4},palette:defaultPalette()});}
   recolour(value:unknown){
     const accepted=this.snapshot.accepted;
-    if(accepted?.definition.modelSchemaVersion!==5||this.snapshot.upgrade)return;
+    if(!accepted||!('palette' in accepted.definition)||this.snapshot.upgrade)return;
     const palette=validatePalette(value),definition={...accepted.definition,palette};
     const result=assign(definition,accepted.result);
-    for(const job of [this.pending,this.queued])if(job?.definition.modelSchemaVersion===5&&!job.originalBytes&&!job.upgrade)job.definition={...job.definition,palette};
+    for(const job of [this.pending,this.queued])if(job&&'palette' in job.definition&&!job.originalBytes&&!job.upgrade)job.definition={...job.definition,palette};
     this.publish({accepted:{...accepted,definition,result,originalBytes:null,layout:accepted.layout&&{...accepted.layout,result}}});
   }
   submit(value:unknown,originalBytes:Uint8Array|null=null,upgrade=false){
@@ -119,13 +119,13 @@ export class DesignClient {
     const old=this.snapshot.accepted;
     const reservedBytes=old&&!old.layout?LIMITS.memoryBytes+old.result.budget.wasmBytes+old.result.budget.meshBytes*4:0;
     const host={...this.host,reservedBytes,progress:(progress:LayoutProgress)=>{if(sequence===this.sequence&&!controller.signal.aborted)this.publish({progress});}};
-    void generateLayout(candidate.definition.parameters,++this.revision,this.snapshot.accepted?.layout??null,host,controller.signal,candidate.definition.generatorVersion).then(layout=>{
+    void generateLayout(candidate.definition.parameters,++this.revision,this.snapshot.accepted?.layout??null,host,controller.signal,candidate.definition.generatorVersion===5?4:candidate.definition.generatorVersion,candidate.definition.generatorVersion===5?candidate.definition:undefined).then(layout=>{
       if(this.disposed||sequence!==this.sequence)return;
       this.generation=null;this.pending=null;
       if(candidate.upgrade){
-        if(candidate.definition.generatorVersion!==3&&candidate.definition.generatorVersion!==4||!candidate.source||candidate.source!==this.snapshot.accepted)throw new DesignError('REVISION','Upgrade source changed.');
+        if(candidate.definition.generatorVersion!==3&&candidate.definition.generatorVersion!==4&&candidate.definition.generatorVersion!==5||!candidate.source||candidate.source!==this.snapshot.accepted)throw new DesignError('REVISION','Upgrade source changed.');
         const sourceParts=candidate.source.layout?candidate.source.layout.bases:candidate.source.result.parts;
-        const correspondence=upgradePartCorrespondence(sourceParts,layout.bases,candidate.definition.generatorVersion);
+        const correspondence=upgradePartCorrespondence(sourceParts,layout.bases,candidate.definition.generatorVersion===3?3:4);
         this.publish({upgrade:{...layout,definition:candidate.definition,source:candidate.source,correspondence},status:'ready',progress:null});
       }
       else this.accept(candidate,layout.result,layout);
@@ -168,19 +168,25 @@ export class DesignClient {
   retry(){const definition=this.snapshot.accepted?.definition??{modelSchemaVersion:5 as const,generatorVersion:4 as const,parameters:{...DEFAULT_PARAMETERS_V4},palette:defaultPalette()};
     if(definition.generatorVersion===1){this.legacy?.dispose();this.legacy=null;}
     this.submit(definition,this.snapshot.accepted?.originalBytes??null);}
-  export(format:ExportFormat){
+  export(format:ExportFormat,frame:boolean|'coupon'=false){
     const accepted=this.snapshot.accepted;
     if(!accepted||this.pending||this.snapshot.upgrade||this.snapshot.error||this.snapshot.status!=='ready'||this.snapshot.exporting)return;
     if(!accepted.layout){
       if(!this.legacyMatchesAccepted()){this.fail(new DesignError('CAD_SYNC','Restore the accepted design before exporting. Select Revert or Retry.'));return;}
       this.legacyListening=true;this.legacy?.export(format);return;
     }
+    let layout=accepted.layout;
+    if(frame){
+      if(!layout.frame)return;
+      const parts=frame==='coupon'?layout.frame.coupon:layout.frame.parts;
+      layout={...layout,parts,result:{...layout.result,parts:parts.map(item=>item.part)}};
+    }
     const controller=new AbortController();this.exporting=controller;
     this.publish({exporting:format});
-    void this.host.exportLayout(accepted.layout,format,this.snapshot.acknowledgedKey,this.host,controller.signal).then(download=>{
+    void this.host.exportLayout(layout,format,this.snapshot.acknowledgedKey,this.host,controller.signal).then(download=>{
       if(this.disposed||controller.signal.aborted){void download.release();return;}
       try {
-        const manifest=format==='stl'&&accepted.definition.modelSchemaVersion===5?
+        const manifest=format==='stl'&&!frame&&'palette' in accepted.definition?
           new TextEncoder().encode(JSON.stringify({revision:accepted.result.revision,units:'mm',
             parts:accepted.result.parts.map(({id,mapNumber,material})=>({id,mapNumber,material}))})):undefined;
         this.host.download(download,format,accepted.result.revision,manifest);

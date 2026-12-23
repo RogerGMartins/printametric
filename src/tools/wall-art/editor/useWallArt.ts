@@ -4,7 +4,7 @@ import { downloadBytes } from '../../../shared/export/download.ts';
 import { DEFAULT_PARAMETERS_V4,newInfluence,type Influence } from '../model/parameters-v4.ts';
 import { definitionDigest,geometryDefinition,type SavedDefinition,type DesignDefinition } from '../model/definition.ts';
 import { parseSavedDesign,serializeVersionedDesign } from '../model/design-file.ts';
-import { proposeUpgradeV5 } from '../model/migrate-v4.ts';
+import { proposeUpgradeV5,proposeUpgradeV6 } from '../model/migrate-v4.ts';
 import { defaultPalette } from '../model/colour.ts';
 import type { ColourDesign } from '../model/definition.ts';
 import { adaptPreset } from '../model/catalogue.ts';
@@ -26,7 +26,7 @@ export function useWallArt(){
   const [doc,setDoc]=useState(()=>({...fresh(source(factory)),name:'Factory'}));
   const [history,remember]=useState(empty);
   const base=designOf(doc.baseline);
-  const baseline:Baseline=base.modelSchemaVersion===5?{name:doc.name,design:base}:defaults;
+  const baseline:Baseline='palette' in base?{name:doc.name,design:{...factory,parameters:base.parameters,palette:base.palette}}:defaults;
   const transaction=useRef<{bytes:Uint8Array;accept:()=>void}|null>(null);
   const [fallback,setFallback]=useState<Baseline|null>(null);
   const [manifest,setManifest]=useState<{bytes:Uint8Array<ArrayBuffer>;name:string}|null>(null);
@@ -44,8 +44,10 @@ export function useWallArt(){
   const draftRef=useRef(drafts);draftRef.current=drafts;
   const versionRef=useRef(version);versionRef.current=version;
   const saved=snapshot.accepted?.definition;
-  const palette=saved?.modelSchemaVersion===5?saved.palette:null;
-  function withPalette(d:DesignDefinition):SavedDefinition{return palette&&d.generatorVersion===4?{...d,modelSchemaVersion:5,palette}:d;}
+  const palette=saved&&'palette' in saved?saved.palette:null;
+  const frameDesign=saved?.generatorVersion===5?saved:null;
+  const [frameView,setFrameView]=useState({mode:'Assembly',colour:'#74787d'});
+  function withPalette(d:DesignDefinition):SavedDefinition{return saved&&'palette' in saved&&d.generatorVersion===4?{...saved,parameters:d.parameters}:d;}
   function apply(saved:SavedDefinition){const definition=geometryDefinition(saved);previous.current=definition;select(0);place(false);const next=definitionDrafts(definition);draftRef.current=next;versionRef.current=definition.generatorVersion;setDrafts(next);setVersion(definition.generatorVersion);setInputError(null);}
   const current=useRef(doc);current.current=doc;
   function record(next:Project,move:'edit'|'undo'|'redo'|'open'='edit'){
@@ -90,7 +92,7 @@ export function useWallArt(){
       previous.current=definition;
       draftRef.current=definitionDrafts(definition);setDrafts(draftRef.current);
     }
-    if(definitionDigest(definition)===snapshot.accepted?.result.digest&&snapshot.status==='ready'){client.current?.clearError();return;}
+    if(saved&&definitionDigest(definition)===definitionDigest(geometryDefinition(saved))&&snapshot.status==='ready'){client.current?.clearError();return;}
     client.current?.submit(withPalette(definition));
   }catch(error){report(error);}}
   async function load(file:File|undefined){if(!file)return;const sequence=++loadSequence.current;setLoadingFile(true);
@@ -104,7 +106,7 @@ export function useWallArt(){
     finally{if(sequence===loadSequence.current)setLoadingFile(false);}}
   function revert(){loadSequence.current++;setLoadingFile(false);pendingImport.current=null;client.current?.cancelGeneration();apply(snapshot.accepted?.definition??initial);}
   let validDraft:DesignDefinition|null=null;try{validDraft=parseDefinitionDrafts(drafts,version);}catch{/* Keep invalid text editable. */}
-  const dirty=!validDraft||definitionDigest(validDraft)!==snapshot.accepted?.result.digest;
+  const dirty=!validDraft||!saved||definitionDigest(validDraft)!==definitionDigest(geometryDefinition(saved));
   const ready=Boolean(snapshot.accepted&&snapshot.status==='ready'&&!snapshot.exporting&&!snapshot.error&&!inputError&&!dirty&&!loadingFile&&!snapshot.upgrade);
   const exportReady=ready&&!downloadHeld&&(!snapshot.accepted?.layout?.exclusionKey||snapshot.acknowledgedKey===snapshot.accepted.layout.exclusionKey);
   function save(ungenerated=false){try{
@@ -116,7 +118,7 @@ export function useWallArt(){
   async function releaseDownload(){const held=downloadRef.current;if(!held)return;
     try{await held.download.release();URL.revokeObjectURL(held.url);downloadRef.current=null;setDownloadHeld(false);}
     catch(error){report(error);}}
-  function upgrade(){if(saved&&saved.modelSchemaVersion!==5){try{client.current?.submit(proposeUpgradeV5(saved),null,true);}catch(error){report(error);}}}
+  function upgrade(){if(saved&&!frameDesign){try{client.current?.submit(saved.modelSchemaVersion===5?proposeUpgradeV6(saved):proposeUpgradeV5(saved),null,true);}catch(error){report(error);}}}
   const points:readonly Influence[]=JSON.parse(drafts.points??'[]');
   // Rapid gestures can supersede a candidate before it enters accepted history.
   const priorGesture=useRef<{after:string;before:readonly Influence[];index:number;id:string}|null>(null);
@@ -142,7 +144,7 @@ export function useWallArt(){
     try{
       const target=project(p),design=designOf(target.design),bytes=encode(target.design);
       const accept=()=>{record(target,move);done();};
-      if(move!=='open'&&saved?.modelSchemaVersion===5&&design.modelSchemaVersion===5&&definitionDigest(design)===snapshot.accepted?.result.digest){
+      if(move!=='open'&&palette&&'palette' in design&&definitionDigest(design)===snapshot.accepted?.result.digest){
         const before=history;
         client.current?.recolour(design.palette);client.current?.clearError();apply(design);
         remember(before);current.current=doc;accept();setFallback(null);return;
@@ -151,9 +153,12 @@ export function useWallArt(){
       setInputError(null);client.current?.submit(design,bytes);
     }catch(error){report(error);}
   }
-  function replace({design,baseline:next}:Transaction){stage({...doc,design:source(design),baseline:source(next.design),name:next.name},'edit');}
+  function replace({design,baseline:next}:Transaction){
+    const keep=(d:ColourDesign)=>source(frameDesign?{...frameDesign,parameters:d.parameters,palette:d.palette}:d);
+    stage({...doc,design:keep(design),baseline:keep(next.design),name:next.name},'edit');
+  }
   function preset(item:Baseline,original=false){
-    if(saved?.modelSchemaVersion!==5)return;
+    if(!saved||!('palette' in saved))return;
     setFallback(original?null:item);
     try{const design=original?item.design:adaptPreset(item.design,saved.parameters);
       replace({design,baseline:{name:item.name,design}});
@@ -161,15 +166,15 @@ export function useWallArt(){
   }
   const sections={Layout:['outline','layout','pitch','gap','seed','straightBoundary'],Shape:['baseThickness','minimumRelief','topRatio','concavity','plinthEnabled','planarTops','stepBlend'],Surface:['family','depth','density','rotation','phase','spiralArms','surfaceSeed'],Movement:['points'],Identification:['orientationMark','engravingDepth','numeralRatio']} as const;
   function resetSection(section:keyof typeof sections){
-    if(saved?.modelSchemaVersion!==5)return;
+    if(!saved||!('palette' in saved))return;
     try{
       const source=section==='Movement'?adaptPreset(baseline.design,saved.parameters):baseline.design;
       const values=Object.fromEntries(sections[section].map(key=>[key,source.parameters[key]]));
-      replace({design:{...saved,parameters:{...saved.parameters,...values}},baseline});
+      replace({design:{...factory,palette:saved.palette,parameters:{...saved.parameters,...values}},baseline});
     }catch(error){report(error);}
   }
-  function recolour(value:unknown){if(saved?.modelSchemaVersion===5)try{
-    if(JSON.stringify(value)===JSON.stringify(saved.palette))return;
+  function recolour(value:unknown){if(palette)try{
+    if(JSON.stringify(value)===JSON.stringify(palette))return;
     client.current?.recolour(value);setInputError(null);
   }catch(error){report(error);}}
   function confirmUpgrade(){const match=snapshot.upgrade?.correspondence.find(part=>part.sourceNumber===selectedPart);client.current?.confirmUpgrade();const accepted=client.current?.snapshot.accepted;if(accepted){apply(accepted.definition);if(match)setSelectedPart(match.targetNumber);}}
@@ -182,7 +187,8 @@ export function useWallArt(){
     points,selection,select,placing,place,addPoint,replacePoints,undo:dirty&&snapshot.accepted?undoPending:history.past.length?()=>stage(history.past.at(-1)!,'undo'):null,
     plan,setPlan,selectedPart,setSelectedPart,reviewMapOnly:()=>{const part=snapshot.accepted?.layout?.parts.find(item=>item.identification.status==='map-only');if(part){setSelectedPart(part.part.mapNumber);setPlan(true);requestAnimationFrame(()=>document.getElementById('lookup-number')?.focus());}},
     shortcut:(width:number,height:number)=>{change('width',String(width));change('height',String(height));commit();},
-    acknowledge:()=>client.current?.acknowledge(),exportModel:(format:'step'|'stl'|'3mf')=>{if(exportReady)client.current?.export(format);},
+    frameDesign,frameView,setFrameView,applyFrame:(design:NonNullable<typeof frameDesign>)=>stage({...doc,design:source(design)},'edit'),
+    acknowledge:()=>client.current?.acknowledge(),exportModel:(format:'step'|'stl'|'3mf',frame:boolean|'coupon'=false)=>{if(exportReady)client.current?.export(format,frame);},
     retry:()=>client.current?.retry(),cancelExport:()=>client.current?.cancelExport()};
 }
 export type WallArtEditor=ReturnType<typeof useWallArt>;
