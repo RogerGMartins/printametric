@@ -113,6 +113,10 @@ legend { font-size: 12px; color: var(--secondary); margin-bottom: 8px; }
 .model-canvas { position: absolute; inset: 0; }
 .camera-actions { position: absolute; right: 24px; top: 0; max-width: min(440px,calc(100% - 48px)); display: flex; justify-content: end; flex-wrap: wrap; gap: 6px; }
 .camera-actions button { font-size: 12px; }
+/* Keep all nine controls above the mode switch even with wider system fonts. */
+@media (width >=960px) {
+  .camera-actions { display: grid; grid-template-columns: repeat(5, max-content); max-width: calc(100% - 48px); }
+}
 .camera-actions .room-view { width: min(1100px,100% - 24px); }
 .room-wall { width: min(100%,75dvh); aspect-ratio: 5/4; margin: 12px auto; }
 .workspace:has(.model-preview) .workspace-notices { max-width: min(420px,calc(100% - 48px)); }
