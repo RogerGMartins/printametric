@@ -74,6 +74,10 @@ direct confirmed upgrades from v1/v2 are connected. The
 100-part production/export qualification and remaining measured limits. This does not complete mounting, print preparation
 or hosting, and does not convert the 4,000-part ceiling into a throughput promise.
 
+Phase 04 adds [movement](specs/wall-art-movement.md) to new generator-4 designs.
+The [local checks](qa/wall-art-movement.md) cover the 100-part starter, eight
+competing points, editor interaction and all three export formats.
+
 - [ ] Define the first panel/pattern, backing and mounting, parameter ranges,
   clearances, tolerances, and generation budgets.
 - [ ] Implement validated deterministic CAD generation with explicit seeds.

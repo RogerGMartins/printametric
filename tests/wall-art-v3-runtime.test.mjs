@@ -9,6 +9,7 @@ import { surfaceWork, countedSurfaceKernel } from '../src/tools/wall-art/geometr
 import { runNativeBatch } from '../src/tools/wall-art/geometry/native-batch.ts';
 import { enumerateCells } from '../src/tools/wall-art/geometry/layouts/cells.ts';
 import { layoutParametersV3 } from '../src/tools/wall-art/model/validation-v3.ts';
+import { DEFAULT_PARAMETERS_V4,newInfluence } from '../src/tools/wall-art/model/parameters-v4.ts';
 
 test('AC-8: repeated digits cost less together and preserve separate final solids', { timeout: 120000 }, async () => {
   const module = await WebAssembly.compile(await readFile(new URL(import.meta.resolve('replicad-opencascadejs/wasm'))));
@@ -38,9 +39,11 @@ test('work allowances stop before a native call or field batch and reset only pe
   assert.equal(work.evaluations, 100000);
 });
 
-for (const family of SURFACE_FAMILIES) test(`production ${family} final solids survive native STEP and independent mesh readers`, { timeout: 120000 }, async t => {
-  const worker=new Worker(new URL('./support/layout-export-worker.mjs',import.meta.url),{workerData:{generatorVersion:3,
-    parameters:{...DEFAULT_PARAMETERS_V3,width:100,height:100,topRatio:.8,family,stepBlend:0}}});
+for (const family of [...SURFACE_FAMILIES,'movement']) test(`production ${family} final solids survive native STEP and independent mesh readers`, { timeout: 120000 }, async t => {
+  const workerData=family==='movement'?{generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,width:100,height:100,depth:2,topRatio:.8,stepBlend:0,maximumLeanAngle:3,
+    points:[{...newInfluence(DEFAULT_PARAMETERS_V4,'a'),type:'flow',bandwidth:0,strength:10,lean:3}]}}:
+    {generatorVersion:3,parameters:{...DEFAULT_PARAMETERS_V3,width:100,height:100,topRatio:.8,family,stepBlend:0}};
+  const worker=new Worker(new URL('./support/layout-export-worker.mjs',import.meta.url),{workerData});
   const stop=()=>{void worker.terminate();};t.signal.addEventListener('abort',stop,{once:true});
   try{
     const result=await new Promise((resolve,reject)=>{

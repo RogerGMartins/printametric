@@ -1,8 +1,30 @@
 # Wall art 04 — movement fields and plan editing
 
-Status: **DRAFT for user review; proposed expansion.**
+Status: **[Technical plan](../plans/wall-art-movement.md) implemented; [local evidence and limits](../qa/wall-art-movement.md).**
 Depends on [03](wall-art-shape-surface.md). Authority: [C1–C4](wall-art.md).
-Acceptance prefix: `WA-MOVE`. Proposed schema/generator: `4/4`.
+Acceptance prefix: `WA-MOVE`. Schema/generator: `4/4`.
+
+## Approved decisions — 2026-12-23
+
+- **A — Geometry (AC-4/5):** Fix each base. Move the top horizontally,
+  preserving Phase 03 height, taper and curvature unless E is enabled.
+- **B — Composition (AC-2/3):** Combine weighted vectors independently of list
+  order. Negative strength reverses direction, opposing equal vectors cancel,
+  and stronger contributions dominate. Use seeded jitter. Limit requested reach
+  to three times the distance from the anchor to the boundary in that direction.
+- **C — Collisions (AC-5/6):** Enable the adjustable 30° limit by default. Check
+  the resulting solids for collision and clearance. Identify affected parts,
+  explain recovery, retain the last valid design and block export of invalid
+  edits. Never silently shrink the composition to resolve a collision.
+- **D — Opening (AC-2):** User approved continuous outward through tangent
+  to inward swirl, default −0.85, with signed reversal.
+- **E — Modifiers (AC-3/4):** User approved optional jitter up to ±30°, calm
+  ring and up to 50% tip narrowing subject to material minima. Default all off.
+- **F — Compatibility (delegated):** Keep existing generators and original
+  bytes. New designs use 4/4. Offer one confirmed upgrade from 1/1–3/3,
+  reusing the existing conversion to 3/3 where needed. Start with no points.
+  Use independent `movementSeed` (integer 1–9999, default 1). The user delegated
+  remaining choices; the parameters and formulas below define the review baseline.
 
 ## Problem and flow
 
@@ -14,7 +36,7 @@ return to 3D. The same edits must be possible without dragging or using the canv
 Included: zero to eight points, selection/add/clone/remove, one-action undo, three
 field types, explicit field composition, directional jitter and visible supported-tip
 adjustment. Excluded: freehand vector painting, arbitrary scripts and mechanical
-guarantees about overhangs. All defaults and formulas are Printametric proposals.
+guarantees about overhangs.
 
 ## Parameters
 
@@ -162,7 +184,7 @@ scrolling of controls, and have cancellation. Provide a non-canvas part/point li
 ### Stories and required implementation tests
 
 QA owns `tests/wall-art-movement.test.mjs` and
-`tests/browser/wall-art-movement.spec.ts`. Each linked criterion and N/B/I/E test
+`tests/browser/wall-art-shape-surface.spec.ts`. Each linked criterion and N/B/I/E test
 must run through the shared gate; actual touch/slicer evidence is additional.
 
 | Story | Completion / acceptance IDs | Required automated assertions and manual limits |
@@ -175,9 +197,8 @@ Product/roadmap: approve movement as expansion. Architecture: document field and
 canonical-adjustment metadata, not a new renderer geometry path. README: plan
 editing, angle meaning and physical-support limitations. Development: vector,
 collision, drag and resource fixtures. No dependency/setup/LICENSE change is assumed.
-Exact native loft behavior and reliable clearance checks must be resolved in this
-phase's reviewed technical plan. Approval of formulas and fixture appearance is
-still needed; visual inspection alone cannot close CAD validity criteria.
+The technical plan defines loft construction, clearance checks and field fixtures.
+Verify appearance against these fixtures and test CAD validity separately.
 
 ## Implementation steps and handoff
 

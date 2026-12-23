@@ -99,3 +99,9 @@ For offline slicer checking, run OrcaSlicer with `--arrange 0 --export-stl <mode
 from an artifacts directory; its default command otherwise rearranges the assembly.
 Actual evidence and platform limits are in the
 [core checkpoint](../qa/wall-art-core.md#implementation-checkpoint--2026-11-02).
+
+For generator 4, run `node --test tests/wall-art-movement.test.mjs` and
+`node --test --test-name-pattern="production movement" tests/wall-art-v3-runtime.test.mjs`.
+After a production build on Windows, run `node scripts/qualify-shape-surface-app.mjs --movement`.
+Compare the eight-point replacement, cancellation and peak working set with
+[movement QA](../qa/wall-art-movement.md). Keep the application directory under artifacts/.

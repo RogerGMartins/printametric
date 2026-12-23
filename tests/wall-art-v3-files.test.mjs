@@ -47,7 +47,8 @@ test('v3 file boundaries reject incomplete, inactive, malformed, mixed and exces
   }
   for (const extra of ['seed', 'reliefHeight', 'spiralCenter', 'nativeFace'])
     assert.throws(() => parseVersionedDesign(encode({ ...e, parameters: { ...e.parameters, [extra]: 1 } })), { code: 'FIELDS' });
-  for (const [modelSchemaVersion, generatorVersion] of [[1, 3], [3, 1], [2, 3], [3, 2], [4, 4], ['3', '3']])
+  assert.throws(() => parseVersionedDesign(encode({ ...e, modelSchemaVersion: 4, generatorVersion: 4 })), { code: 'FIELDS' });
+  for (const [modelSchemaVersion, generatorVersion] of [[1, 3], [3, 1], [2, 3], [3, 2], [4, 3], [3, 4], [5, 5], ['3', '3']])
     assert.throws(() => parseVersionedDesign(encode({ ...e, modelSchemaVersion, generatorVersion })), { code: 'VERSION' });
   for (const bad of [NaN, Infinity, -Infinity, '1', null])
     assert.throws(() => validateDesignDefinition(definition({ ...DEFAULT_PARAMETERS_V3, family: 'dome', depth: 0, density: bad })), { code: 'PARAMETER' });

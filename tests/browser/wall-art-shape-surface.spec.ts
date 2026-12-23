@@ -5,6 +5,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { serializeVersionedDesign, parseVersionedDesign } from '../../src/tools/wall-art/model/design-file.ts';
 import { DEFAULT_PARAMETERS_V3 } from '../../src/tools/wall-art/model/parameters-v3.ts';
+import { DEFAULT_PARAMETERS_V4,newInfluence } from '../../src/tools/wall-art/model/parameters-v4.ts';
 import { DEFAULT_PARAMETERS_V2 } from '../../src/tools/wall-art/model/parameters-v2.ts';
 import { DEFAULT_PARAMETERS } from '../../src/tools/wall-art/model/parameters.ts';
 import type { DesignDefinition } from '../../src/tools/wall-art/model/definition.ts';
@@ -19,12 +20,58 @@ async function save(page:Page){
   return await readFile((await (await promise).path())!);
 }
 
-test('fresh generator 3 uses the approved starter and saves actual accepted parameters',async({page})=>{
+test('movement points support keyboard editing, limits and one action undo',async({page})=>{
+  test.setTimeout(120000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
+  await load(page,{modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,width:100,height:100,topRatio:.6}});
+  await page.getByText('Movement',{exact:true}).press('Enter');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await button('Add point').press('Enter');
+  await expect(page.locator('[data-handle="center"]')).toBeVisible();
+  await page.getByLabel('Point type').selectOption('flow');
+  await expect(button('Save design JSON')).toBeEnabled({timeout:30000});
+  const saved=parseVersionedDesign(await save(page));if(saved.generatorVersion!==4)throw Error('Expected generator 4');
+  expect(saved.parameters.points[0]).toMatchObject({type:'flow',radius:33,fade:50});
+  for(let i=1;i<8;i++)await button('Clone point').press('Enter');
+  await expect(button('Clone point')).toBeDisabled();await expect(button('Add point')).toBeDisabled();
+  await button('Remove point').press('Enter');await expect(button('Clone point')).toBeEnabled();
+  await button('Undo movement').press('Enter');await expect(button('Clone point')).toBeDisabled();
+});
+
+test('movement handles use assembly coordinates, cancel and undo independently',async({page},info)=>{
+  test.setTimeout(150000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
+  const points=Array.from({length:8},(_,i)=>({...newInfluence(DEFAULT_PARAMETERS_V4,`p${i}`),strength:i%2?-2:3,radius:65,fade:100,opening:i/4-1}));
+  await load(page,{modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,points}});
+  await page.getByText('Movement',{exact:true}).press('Enter');
+  await page.getByRole('button',{name:'Select 1: swirl'}).press('Enter');
+  const plan=page.locator('.plan-drawing');await expect(plan).toBeVisible();
+  const drawer=page.locator('.settings-drawer > summary');await drawer.click();
+  async function drag(start:number,x:number,y:number,cancel=false){
+    const [a,b]=await plan.evaluate((svg,coords)=>coords.map(([x,y])=>{
+      const p=new DOMPoint(x,-y).matrixTransform((svg as SVGSVGElement).getScreenCTM()!);return {x:p.x,y:p.y};
+    }),[[start,0],[x,y]] as [number,number][]);
+    await page.mouse.move(a!.x,a!.y);await page.mouse.down();await page.mouse.move(b!.x,b!.y);
+    if(cancel)await page.keyboard.press('Escape');await page.mouse.up();
+  }
+  async function undo(){await drawer.click();await page.getByRole('button',{name:'Undo movement'}).press('Enter');await drawer.click();}
+  const x=page.getByLabel('Center X (mm)');
+  await drag(0,85,-60,true);await expect(x).toHaveValue('0');
+  await drag(0,85,-60);await expect(x).toHaveValue('85');await expect(page.getByLabel('Center Y (mm)')).toHaveValue('-60');
+  await undo();await expect(x).toHaveValue('0');
+  await drag(65,85,0);await expect(page.getByLabel('Radius (mm)',{exact:true})).toHaveValue('85');
+  await undo();await drag(165,215,0);await expect(page.getByLabel('Fade (mm)')).toHaveValue('150');
+  await undo();await expect(page.getByLabel('Fade (mm)')).toHaveValue('100');
+  await page.screenshot({path:info.outputPath('movement.png')});
+  await page.setViewportSize({width:320,height:720});await drawer.click();await x.scrollIntoViewIfNeeded();
+  await expect(x).toBeInViewport();await expect(plan).toBeInViewport();
+  await page.screenshot({path:info.outputPath('movement-320.png')});
+});
+
+test('fresh generator 4 uses the approved starter and saves actual accepted parameters',async({page})=>{
   test.setTimeout(120000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
   await expect(page.getByLabel('Top size (%)',{exact:true})).toHaveValue('12');
   await expect(page.getByRole('button',{name:'Save design JSON',exact:true})).toBeEnabled({timeout:120000});
-  expect(parseVersionedDesign(await save(page))).toEqual({modelSchemaVersion:3,generatorVersion:3,parameters:DEFAULT_PARAMETERS_V3});
-  await expect(page.getByLabel('Model status')).toContainText('Accepted generator 3 · wave · 100 parts');
+  expect(parseVersionedDesign(await save(page))).toEqual({modelSchemaVersion:4,generatorVersion:4,parameters:DEFAULT_PARAMETERS_V4});
+  await expect(page.getByLabel('Model status')).toContainText('Accepted generator 4 · wave · 100 parts');
   await expect(page.locator('.model-canvas canvas')).toBeVisible();
 });
 
@@ -100,12 +147,12 @@ for(const sourceVersion of [1,2] as const)for(const colorScheme of ['light','dar
     ?{modelSchemaVersion:1,generatorVersion:1,parameters:{...DEFAULT_PARAMETERS,width:100,height:100,seed:5000,topRatio:.37}}
     :{modelSchemaVersion:2,generatorVersion:2,parameters:{...DEFAULT_PARAMETERS_V2,width:100,height:100,seed:5000,topRatio:.37}};
   await load(page,old);const original=await save(page);
-  await page.getByRole('button',{name:'Preview upgrade to generator 3'}).press('Enter');await expect(page.getByRole('button',{name:'Confirm upgrade'})).toBeVisible({timeout:30000});
+  await page.getByRole('button',{name:'Preview upgrade to generator 4'}).press('Enter');await expect(page.getByRole('button',{name:'Confirm upgrade'})).toBeVisible({timeout:30000});
   await expect(page.getByLabel('Model status')).toContainText('4 part identities matched');await expect(page.getByRole('button',{name:'Export STEP',exact:true})).toBeDisabled();
   await page.getByRole('button',{name:'Cancel upgrade',exact:true}).press('Enter');expect(await save(page)).toEqual(original);
-  await page.getByRole('button',{name:'Preview upgrade to generator 3'}).press('Enter');await page.getByRole('button',{name:'Confirm upgrade'}).press('Enter');
+  await page.getByRole('button',{name:'Preview upgrade to generator 4'}).press('Enter');await page.getByRole('button',{name:'Confirm upgrade'}).press('Enter');
   await expect(page.getByLabel('Top size (%)',{exact:true})).toHaveValue('37');await expect(page.getByLabel('Surface amplitude (mm)',{exact:true})).toHaveValue('0');
-  await expect(page.getByLabel('Side curvature',{exact:true})).toHaveValue('1');const upgraded=parseVersionedDesign(await save(page));expect(upgraded.generatorVersion).toBe(3);
+  await expect(page.getByLabel('Side curvature',{exact:true})).toHaveValue('1');const upgraded=parseVersionedDesign(await save(page));expect(upgraded.generatorVersion).toBe(4);
   await load(page,upgraded);expect(parseVersionedDesign(await save(page))).toEqual(upgraded);
   await load(page,old);expect(await save(page)).toEqual(original);
 });

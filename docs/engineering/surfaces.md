@@ -1,5 +1,21 @@
 # Generator 3
 
+## Generator 4 movement
+
+`parameters-v4.ts` validates saved points and projects the surface parameters onto
+the generator-3 domain. `movement.ts` combines signed fields at each anchor.
+`movement-native.ts` intersects a ray with the native footprint and uses the first
+exit, even for a concave contour. The certified span limits sharpening. The lean
+limit caps travel using the anchor height. The builders translate the sampled cap
+and interpolate displacement along the sides, keeping the base fixed. Uncertified
+folds or thickness reject the candidate. Reduce lean or depth, or increase top size.
+
+`layout-coordinator.ts` sweeps full assembly boxes and streams candidate pairs
+to native solid distance checks at 0.81 mm. The accepted part holds requested and
+effective travel, angle, ratio and limits. Plan arrows use these records. STEP
+uses the retained solids; preview, STL and 3MF use their validated meshes.
+See [qualification](../qa/wall-art-movement.md).
+
 ### Phase-03 shape and surface — implementation
 
 **Generator-3 production integration implemented and verified under the accepted bounded-generation contract.** See the

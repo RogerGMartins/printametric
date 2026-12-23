@@ -11,7 +11,7 @@ import { meshWithNativeVertices, type SurfaceMeshOptions } from './surface-verte
 import { selectNativeAnchor } from './surface-anchor.ts';
 import { prepareFootprint, splitProfile } from './surface-footprint.ts';
 
-export type PlanarFootprintOptions = { ratio: number; concavity: number; baseThickness: number; top: [number, number, number] };
+export type PlanarFootprintOptions = { ratio: number; concavity: number; baseThickness: number; top: [number, number, number]; displacement?: readonly [number,number] };
 export function buildFlatFootprint(kernel: Kernel, base: BaseContour, options: Omit<PlanarFootprintOptions, 'top'> & { topHeight: number }) {
   return buildPlanarFootprint(kernel, base, { ...options, top: [options.topHeight, 0, 0] });
 }
@@ -32,7 +32,9 @@ export function buildAnchoredPlanarFootprint(kernel: Kernel, base: BaseContour, 
 }
 
 /** top = [height at centroid, dz/dx, dz/dy], in physical millimeters. */
-export function buildPlanarFootprint(kernel: Kernel, base: BaseContour, { ratio, concavity, baseThickness, top }: PlanarFootprintOptions) {
+export function buildPlanarFootprint(kernel: Kernel, base: BaseContour, { ratio, concavity, baseThickness, top, displacement = [0,0] }: PlanarFootprintOptions) {
+  const [dx,dy] = displacement;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw Error('Invalid top displacement.');
   const [topHeight, slopeX, slopeY] = top;
   if (![ratio, concavity, baseThickness, topHeight, ...base.centroid].every(Number.isFinite) || ratio < .1 || ratio > 1 || concavity < 1 || concavity > 4 ||
     top.length !== 3 || ![slopeX, slopeY].every(Number.isFinite) || baseThickness < 0 || baseThickness > 40 || topHeight <= baseThickness || topHeight < 1.2 || topHeight > 360) throw Error('Invalid planar footprint parameters.');
@@ -50,7 +52,9 @@ export function buildPlanarFootprint(kernel: Kernel, base: BaseContour, { ratio,
     const derivatives = coefficients.slice(1).map((v, i) => degree * (v - coefficients[i]!));
     const prove = (sizes: number[], slopes: number[], from: number, to: number, depth: number): void => {
       const lower = Math.min(...sizes), contraction = Math.max(0, ...slopes.map(v => -v));
-      if (lower > 0 && centralHeight - tilt - to * contraction * tilt / lower > 1e-10) return;
+      // At fixed XY, translation adds -t * ratio * gradient·displacement / scale to dz/dt.
+      const drift = ratio * Math.max(0, slopeX * dx + slopeY * dy);
+      if (lower > 0 && centralHeight - tilt - to * (contraction * tilt + drift) / lower > 1e-10) return;
       if (depth === 8) throw Error('Planar footprint cannot certify unfolded flanks.');
       const [s0, s1] = splitProfile(sizes), [d0, d1] = splitProfile(slopes), mid = (from + to) / 2;
       prove(s0, d0, from, mid, depth + 1); prove(s1, d1, mid, to, depth + 1);
@@ -65,13 +69,13 @@ export function buildPlanarFootprint(kernel: Kernel, base: BaseContour, { ratio,
     const poles = curves.reduce((sum, curve) => sum + curve.NbPoles() * (degree + 1) * sections.length, 0);
     if (poles > 4096) throw Error('Flat footprint exceeds the 4096-pole budget.');
     let cap;
-    if (slopeX === 0 && slopeY === 0) cap = own(nativeTranslate(kernel, topFace, 0, 0, topHeight));
+    if (slopeX === 0 && slopeY === 0) cap = own(nativeTranslate(kernel, topFace, dx, dy, topHeight));
     else {
       const list = own(new kernel.NCollection_List_TopoDS_Shape());
       for (const curve of curves) {
         const copy = own(kernel.GeomConvert.CurveToBSplineCurve(own(new kernel.Geom_TrimmedCurve(curve, curve.FirstParameter(), curve.LastParameter(), true, true))));
         for (let i = 1; i <= copy.NbPoles(); i++) {
-          const point = copy.Pole(i), x = ratio * point.X(), y = ratio * point.Y(), next = new kernel.gp_Pnt(x, y, topHeight + slopeX * x + slopeY * y);
+          const point = copy.Pole(i), x = ratio * point.X(), y = ratio * point.Y(), next = new kernel.gp_Pnt(x + dx, y + dy, topHeight + slopeX * x + slopeY * y);
           try { copy.SetPole(i, next); } finally { point.delete(); next.delete(); }
         }
         const edge = own(new kernel.BRepBuilderAPI_MakeEdge(copy)); if (!edge.IsDone()) throw Error('Planar top boundary construction failed.');
@@ -94,7 +98,7 @@ export function buildPlanarFootprint(kernel: Kernel, base: BaseContour, { ratio,
         try { for (let j = 0; j <= degree; j++) {
           const t = section.a + (section.b - section.a) * j / degree;
           const topZ = topHeight + ratio * (slopeX * boundary.X() + slopeY * boundary.Y());
-          const point = new kernel.gp_Pnt(boundary.X() * section.values[j]!, boundary.Y() * section.values[j]!, baseThickness + (topZ - baseThickness) * t);
+          const point = new kernel.gp_Pnt(boundary.X() * section.values[j]! + t*dx, boundary.Y() * section.values[j]! + t*dy, baseThickness + (topZ - baseThickness) * t);
           try { net.SetValue(i, j + 1, point); weights.SetValue(i, j + 1, curve.Weight(i)); } finally { point.delete(); }
         } } finally { boundary.delete(); }
       }

@@ -3,6 +3,7 @@ import { PARAMETER_NAMES, PARAMETER_RULES } from '../model/parameters.ts';
 import { NUMERIC_NAMES_V2, NUMERIC_RULES_V2, OUTLINES, LAYOUTS, SIZE_SHORTCUTS } from '../model/parameters-v2.ts';
 import type { WallArtEditor } from './useWallArt.ts';
 import { SurfaceShapeControls } from './SurfaceShapeControls.tsx';
+import { MovementControls } from './MovementControls.tsx';
 
 export function WallArtControls({ editor }: { editor: WallArtEditor }) {
   const { snapshot, drafts, inputError } = editor;
@@ -10,9 +11,9 @@ export function WallArtControls({ editor }: { editor: WallArtEditor }) {
   const advanced = ['pitch','gap','seed','engravingDepth','numeralRatio'];
   const numericFields = (names: readonly string[]) => <div className="parameter-grid">{names.map(name => {
     const rule = editor.version===1?PARAMETER_RULES[name as keyof typeof PARAMETER_RULES]:NUMERIC_RULES_V2[name as keyof typeof NUMERIC_RULES_V2];
-    const inactive = editor.version!==3&&(name==='topRatio'&&Number(drafts.reliefHeight)===0||name==='numeralRatio'&&Number(drafts.engravingDepth)===0);
+    const inactive = editor.version<3&&(name==='topRatio'&&Number(drafts.reliefHeight)===0||name==='numeralRatio'&&Number(drafts.engravingDepth)===0);
     return <div className="parameter-field" key={name}>
-      <label htmlFor={`wall-art-${name}`}>{name==='seed'&&editor.version===3?'Layout seed':rule.label}{rule.unit&&<span> ({rule.unit})</span>}</label>
+      <label htmlFor={`wall-art-${name}`}>{name==='seed'&&editor.version>=3?'Layout seed':rule.label}{rule.unit&&<span> ({rule.unit})</span>}</label>
       <input id={`wall-art-${name}`} type="number" min={rule.min} max={rule.max} step="any" inputMode={name==='seed'?'numeric':'decimal'}
         value={drafts[name]} disabled={inactive} aria-invalid={error?.field===name}
         aria-describedby={`wall-art-${name}-hint${error?.field===name?' wall-art-error':''}`}
@@ -22,19 +23,20 @@ export function WallArtControls({ editor }: { editor: WallArtEditor }) {
     </div>;
   })}</div>;
   return <section className="settings-group wall-art-controls" aria-labelledby="wall-art-controls-title">
-    <h2 id="wall-art-controls-title" tabIndex={-1}>{editor.version===3?'Shape and surface':'Blade pattern'}</h2>
-    <p>{editor.version===1?'Generator 1 · Original blade geometry.':editor.version===2?'Generator 2 · Clipped layouts with underside identification.':'Generator 3 · Native shape and surface relief.'} Enter or leave a field to update.</p>
-    {editor.version!==3&&<div className="model-actions"><button type="button" disabled={!editor.ready} onClick={editor.upgrade}>Preview upgrade to generator 3</button><p>Your original design stays accepted until you confirm. The upgrade keeps layout, heights, top ratio and layout seed, with zero surface amplitude and straight sides. Top taper now changes both axes.{editor.version===1?' This direct upgrade adds no underside marks.':''}</p></div>}
-    {editor.version===3&&<SurfaceShapeControls editor={editor}/>}
-    {editor.version===3&&<h3>Layout and identification</h3>}
+    <h2 id="wall-art-controls-title" tabIndex={-1}>{editor.version>=3?'Shape and surface':'Blade pattern'}</h2>
+    <p>Generator {editor.version} · {editor.version===1?'Original blade geometry.':editor.version===2?'Clipped layouts with underside identification.':'Native shape and surface relief.'} Enter or leave a field to update.</p>
+    {editor.version!==4&&<div className="model-actions"><button type="button" disabled={!editor.ready} onClick={editor.upgrade}>Preview upgrade to generator 4</button><p>Your original design stays accepted until you confirm. Movement starts with no points.{editor.version<3?' Top taper now changes both axes.':''}{editor.version===1?' This direct upgrade adds no underside marks.':''}</p></div>}
+    {editor.version>=3&&<SurfaceShapeControls editor={editor}/>}
+    {editor.version===4&&<MovementControls editor={editor}/>}
+    {editor.version>=3&&<h3>Layout and identification</h3>}
     {editor.version!==1&&<><div className="model-actions" aria-label="Panel size shortcuts">{SIZE_SHORTCUTS.map(([width,height])=><button type="button" key={`${width}-${height}`} onClick={()=>editor.shortcut(width,height)}>{width} × {height} mm</button>)}</div>
       <div className="parameter-grid">{(['outline','layout'] as const).map(name=><div className="parameter-field" key={name}><label htmlFor={`wall-art-${name}`}>{name==='outline'?'Outline':'Cell layout'}</label><select id={`wall-art-${name}`} value={drafts[name]} onChange={event=>{editor.change(name,event.target.value);editor.commit();}}>{(name==='outline'?OUTLINES:LAYOUTS).map(value=><option key={value} value={value}>{value[0]!.toUpperCase()+value.slice(1)}</option>)}</select></div>)}</div></>}
-    {numericFields(editor.version===1?PARAMETER_NAMES:editor.version===3?['width','height']:NUMERIC_NAMES_V2.filter(name=>!advanced.includes(name)))}
+    {numericFields(editor.version===1?PARAMETER_NAMES:editor.version>=3?['width','height']:NUMERIC_NAMES_V2.filter(name=>!advanced.includes(name)))}
     {editor.version!==1&&<details className="layout-advanced"><summary>Advanced layout and identification</summary>
       {numericFields(NUMERIC_NAMES_V2.filter(name=>advanced.includes(name)))}<div className="layout-policies">
-      <label><input type="checkbox" checked={drafts.straightBoundary==='true'} disabled={editor.version!==3&&(drafts.outline!=='rectangle'||!['hexagonal','triangular'].includes(drafts.layout??''))} onChange={event=>{editor.change('straightBoundary',String(event.target.checked));editor.commit();}}/> Straight boundary</label>
+      <label><input type="checkbox" checked={drafts.straightBoundary==='true'} disabled={editor.version<3&&(drafts.outline!=='rectangle'||!['hexagonal','triangular'].includes(drafts.layout??''))} onChange={event=>{editor.change('straightBoundary',String(event.target.checked));editor.commit();}}/> Straight boundary</label>
       <p>{drafts.outline!=='rectangle'?'Inactive: this outline always clips every cell.':!['hexagonal','triangular'].includes(drafts.layout??'')?'Inactive for this layout; cells always clip to the outline.':'Off keeps whole edge cells and can exceed the nominal panel dimensions.'}</p>
-      <label><input type="checkbox" checked={drafts.orientationMark==='true'} disabled={editor.version!==3&&Number(drafts.engravingDepth)===0} onChange={event=>{editor.change('orientationMark',String(event.target.checked));editor.commit();}}/> Underside orientation mark</label>
+      <label><input type="checkbox" checked={drafts.orientationMark==='true'} disabled={editor.version<3&&Number(drafts.engravingDepth)===0} onChange={event=>{editor.change('orientationMark',String(event.target.checked));editor.commit();}}/> Underside orientation mark</label>
       <p>{Number(drafts.engravingDepth)===0?'Inactive: engraving depth is 0.':'Recessed arrow points to assembly +Y. Parts that cannot fit both cuts retain a map-only ID.'}</p>
       <p>4,000-part hard ceiling; 120 seconds per generation or export; 2 GB memory budget. Complex designs can exceed work, mesh or memory limits. These limits do not promise throughput.</p>
     </div></details>}
@@ -67,7 +69,7 @@ export function WallArtNotice({ editor, review }: { editor: WallArtEditor; revie
   return <section className={`notice${error ? ' field-error' : ''}`} aria-label="Model status">
     <p>{status}{snapshot.exporting ? ` Preparing ${snapshot.exporting.toUpperCase()} from the captured design.` : ''}{editor.loadingFile ? ' Reading design file…' : ''}</p>
     {snapshot.progress&&<p aria-live="off">{snapshot.progress.stage}: {snapshot.progress.completed} of {snapshot.progress.total} items.</p>}
-    {snapshot.accepted&&<p>Accepted generator {snapshot.accepted.definition.generatorVersion}{snapshot.accepted.definition.generatorVersion===3?` · ${snapshot.accepted.definition.parameters.family}`:''} · {snapshot.accepted.result.parts.length} parts · {snapshot.accepted.result.bounds.max.map((v,i)=>(v-snapshot.accepted!.result.bounds.min[i]!).toFixed(2)).join(' × ')} mm</p>}
+    {snapshot.accepted&&<p>Accepted generator {snapshot.accepted.definition.generatorVersion}{'family' in snapshot.accepted.definition.parameters?` · ${snapshot.accepted.definition.parameters.family}`:''} · {snapshot.accepted.result.parts.length} parts · {snapshot.accepted.result.bounds.max.map((v,i)=>(v-snapshot.accepted!.result.bounds.min[i]!).toFixed(2)).join(' × ')} mm</p>}
     {overflow&&<p>Whole-cell edge exceeds nominal size. The dimensions shown describe the actual assembly.</p>}
     {mapOnly.length>0&&!snapshot.upgrade&&<><p>Map-only ID · {mapOnly.length} valid parts have no underside number or arrow. The numbered plan explains each reason.</p><button type="button" onClick={editor.reviewMapOnly}>Review map-only parts</button></>}
     {snapshot.upgrade&&<><p>The original generator-{snapshot.accepted?.definition.generatorVersion} design is still accepted. Candidate: {snapshot.upgrade.result.parts.length} parts · {snapshot.upgrade.result.bounds.max.map((v,i)=>(v-snapshot.upgrade!.result.bounds.min[i]!).toFixed(2)).join(' × ')} mm. {snapshot.upgrade.correspondence.length} part identities matched.</p><button type="button" onClick={editor.confirmUpgrade}>Confirm upgrade</button><button type="button" onClick={editor.revert}>Cancel upgrade</button></>}

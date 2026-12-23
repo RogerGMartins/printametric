@@ -8,7 +8,7 @@ test('v3 identity remapping retains immutable native data and uses component key
     { id: 'wa-g2-v:-1,2:c1:i0', cellKey: 'v:-1,2', mapNumber: 2, nativeFace: 'source-2', centroid: [11, 15] },
     { id: 'wa-g2-d:2,3:c0:i2', cellKey: 'd:2,3', mapNumber: 3, nativeFace: 'source-3', centroid: [8, 12] },
   ];
-  const saved = structuredClone(original), remapped = original.map(surfaceContourIdentity);
+  const saved = structuredClone(original), remapped = original.map(item=>surfaceContourIdentity(item));
   assert.deepEqual(original, saved);
   remapped.forEach((part, i) => {
     assert.notEqual(part, original[i]); assert.equal(part.nativeFace, original[i].nativeFace);

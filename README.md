@@ -19,7 +19,7 @@ model. Save design JSON before reloading: designs are not saved automatically.
 Exports contain separate parts in assembly positions, in millimeters, rather than
 packed build plates.
 
-New designs use generator 3: a 500 × 500 mm stepped Wave with 100 parts,
+New designs use generator 4: a 500 × 500 mm stepped Wave with 100 parts,
 20 mm minimum relief, 30 mm amplitude, density 2, 12% top size, side curvature 2.2
 and a 10 mm per-part plinth. Curvature is dimensionless: 1 gives straight sides;
 4 gives stronger inward curvature. The summary reports actual generated bounds.
@@ -43,8 +43,16 @@ Valid bare parts with insufficient engraving floor also keep a **Map-only ID**;
 both physical marks are omitted. Review map-only parts opens their contour lookup.
 Invalid bare material rejects the candidate and keeps the previous model.
 
-Existing generator-1 and generator-2 JSON reproduce their original geometry and
-bytes. Upgrade directly to generator 3: preview, then confirm or cancel. It keeps
+Open **Movement** to add up to eight Swirl, Magnet or Flow points. Start with
+**Add point**, then drag the center in **Numbered plan** or enter coordinates in
+millimeters. For Swirl and Magnet, drag the inner ring for radius and the outer
+ring for fade. Escape cancels a drag. **Undo movement** restores the prior edit.
+The lean limit measures the tip direction from vertical. It reduces lateral travel
+without reducing height. Check overhangs and supports in your slicer.
+
+Existing generator-1 through generator-3 JSON retain their original geometry and
+bytes. Upgrade directly to generator 4: preview, then confirm or cancel. Generator 3
+keeps its surface and starts with no points. An upgrade from 1 or 2 keeps
 the layout, top ratio, layout seed and heights, starts with zero surface amplitude
 and straight sides, and changes taper to both axes. Generator-1 upgrades add no
 underside marks. Failed loads,

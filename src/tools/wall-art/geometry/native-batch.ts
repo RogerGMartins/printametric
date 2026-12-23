@@ -13,12 +13,14 @@ import { checkNativeClearance } from './clearance.ts';
 import type { BatchRequest, BatchResult } from './batch-protocol.ts';
 import { validateParametersV3, layoutParametersV3 } from '../model/validation-v3.ts';
 import { surfaceContourIdentity } from '../model/part-identity.ts';
+import { surfaceParameters, validateParametersV4 } from '../model/parameters-v4.ts';
 import { buildPartV3 } from './generate-v3.ts';
 import { countedSurfaceKernel, surfaceWork, SURFACE_WORK_LIMITS } from './surface-work.ts';
 
 export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
-  if(data.generatorVersion!==undefined && data.generatorVersion!==2 && data.generatorVersion!==3)throw new DesignError('VERSION','Unsupported native generator.');
-  const surface=data.generatorVersion===3?validateParametersV3(data.parameters):null;
+  if(data.generatorVersion!==undefined && data.generatorVersion!==2 && data.generatorVersion!==3 && data.generatorVersion!==4)throw new DesignError('VERSION','Unsupported native generator.');
+  const movement=data.generatorVersion===4?validateParametersV4(data.parameters):null;
+  const surface=movement?surfaceParameters(movement):data.generatorVersion===3?validateParametersV3(data.parameters):null;
   const p=surface?layoutParametersV3(surface):validateParametersV2(data.parameters);
   if(!Array.isArray(data.items)||!data.items.length||data.items.length>32 ||
     !Number.isSafeInteger(data.reservation)||data.reservation<1||data.reservation>Math.floor(LIMITS_V2.memoryBytes/6))
@@ -51,13 +53,16 @@ export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
     if(data.stage==='partition')for(const cell of data.items){
       if(!work)result.operations+=20;
       const partition=partitionCell(kernel,p,cell);
-      if(surface){partition.bases=partition.bases.map(surfaceContourIdentity);partition.excluded=partition.excluded.map(surfaceContourIdentity);}
+      if(surface){
+        partition.bases=partition.bases.map(b=>surfaceContourIdentity(b,movement?4:3));
+        partition.excluded=partition.excluded.map(b=>surfaceContourIdentity(b,movement?4:3));
+      }
       result.bases.push(...partition.bases);result.excluded.push(...partition.excluded);
       result.retainedBytes+=JSON.stringify(partition).length*2;check();
     }
     else if(data.stage==='parts')for(const base of data.items){
       work?.beginPart();
-      const built=surface?buildPartV3(kernel,surface,base,number=>work!.evaluate(number),templates):buildPartV2(kernel,p,base,count,templates);
+      const built=surface?buildPartV3(kernel,movement??surface,base,number=>work!.evaluate(number),templates):buildPartV2(kernel,p,base,count,templates);
       try {
         const snapshot=await archiveNative(kernel,built.solid,built.part.id);
         const {solid: _solid,...metadata}=built;
@@ -65,7 +70,7 @@ export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
         result.triangles+=built.part.mesh.indices.length/3;
         result.retainedBytes+=snapshot.bytes.length+built.part.mesh.positions.byteLength+built.part.mesh.indices.byteLength+
           JSON.stringify({id:built.part.id,identification:built.identification,bounds:built.part.bounds,translation:built.part.translation,
-            assemblyBounds:built.assemblyBounds,clearanceHull:built.clearanceHull}).length*2;
+            assemblyBounds:built.assemblyBounds,clearanceHull:built.clearanceHull,movement:'movement' in built?built.movement:undefined}).length*2;
         check();
       } finally {built.solid.delete();}
     }

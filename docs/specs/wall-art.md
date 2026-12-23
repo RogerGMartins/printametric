@@ -512,6 +512,10 @@ User-confirmed workflow, 2026-11-02:
 
 ### Outstanding phase gates
 
+Phase 04 [movement decisions](wall-art-movement.md#approved-decisions--2026-12-23)
+cover geometry, fields, collision policy, modifiers and version migration.
+The [technical plan](../plans/wall-art-movement.md) was approved 2026-12-23.
+
 Resolved for phase 01: the user approved a simple fixed editable blade array as
 the initial example on 2026-11-02. See the owning
 [decision record](wall-art-core.md#initial-example-decision--2026-11-02).

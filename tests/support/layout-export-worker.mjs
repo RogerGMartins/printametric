@@ -32,16 +32,18 @@ const boundsOf=parts=>{
   }
   return result;
 };
+import { surfaceParameters } from '../../src/tools/wall-art/model/parameters-v4.ts';
 try {
-  const kernel=await loadKernel(),surface=workerData.generatorVersion===3,p=surface?workerData.parameters:workerData;
-  const partition=partitionLayout(kernel,surface?layoutParametersV3(p):p);
-  if(surface)partition.bases=partition.bases.map(surfaceContourIdentity);
+  const kernel=await loadKernel(),surface=[3,4].includes(workerData.generatorVersion),p=surface?workerData.parameters:workerData;
+  const partition=partitionLayout(kernel,surface?layoutParametersV3(workerData.generatorVersion===4?surfaceParameters(p):p):p);
+  if(surface)partition.bases=partition.bases.map(item=>surfaceContourIdentity(item,workerData.generatorVersion));
   const parts=[],snapshots=[],templates=createGlyphTemplates(kernel,()=>{});
   let engraved=0,curved=false;
   try {
     for(const base of partition.bases){
       const result=surface?buildPartV3(kernel,p,base,()=>{},templates):buildPartV2(kernel,p,base,()=>{},templates);
       try{
+        if(workerData.generatorVersion===4)assert.ok(result.movement.effective>0&&result.movement.effective<result.movement.requested);
         parts.push(result.part);snapshots.push(await archiveNative(kernel,result.solid,result.part.id));
         engraved+=Number(result.identification.status==='engraved');
         const faces=result.solid.faces;
