@@ -9,4 +9,6 @@
 
 - AC-9: repeated at 200% zoom (10.14 s cold, 6.83 s warm). Cancelled a change from 4 to 5 mm during generation. Saved design JSON matched the accepted file byte for byte. This checks cancellation during a frame edit, not a specific native operation.
 
+On `4bf9d3b`, [CI](https://github.com/RogerGMartins/printametric/actions/runs/51446225543) passed Ubuntu. Windows finished within the job limit but missed 30-second development browser deadlines (105/108, then 106/108). Run one Playwright worker on Windows CI to isolate CAD startups.
+
 No hardware print, adhesive, carrier, fastener, substrate, load, touch or assistive technology qualification. No frame-inclusive print kit.
