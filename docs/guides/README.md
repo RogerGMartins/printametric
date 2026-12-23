@@ -7,6 +7,7 @@ Search by feature or topic. Read only the relevant section.
 - [Browser regression runner](browser-testing.md)
 - [Wall-art usage and debugging](geometry-testing.md)
 - [Editor, colours and presets](editor-testing.md)
+- [Save, recover and share projects](projects.md)
 - [Generator 3 production checks](surface-testing.md)
 - [Impeccable and Gridline](design.md)
 - [Lifecycle and delegation](workflow.md)

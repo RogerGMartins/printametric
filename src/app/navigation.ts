@@ -16,6 +16,7 @@ export interface NavigationResolution {
 }
 
 export function resolveHash(hash: string): NavigationResolution {
+  if(hash==='#design?mode=room'||(hash.length<=32768&&/^#design\?share=v1\.[\w-]+$/.test(hash)))return {view:'design'};
   switch (hash) {
     case '':
     case '#':
@@ -58,7 +59,11 @@ export function createNavigationAdapter(browser: NavigationBrowser) {
   function subscribe(onNavigation: (update: NavigationUpdate) => void): () => void {
     // Hash-changing history traversal emits hashchange too. Listening only here
     // avoids applying Back/Forward twice through both popstate and hashchange.
-    const listener = () => onNavigation(read());
+    const listener = (event:HashChangeEvent) => {
+      const update=read();
+      const roomExit=event?.oldURL?.endsWith('#design?mode=room')&&update.view==='design';
+      onNavigation(roomExit?{...update,focusHeading:false,closePanel:false}:update);
+    };
     browser.addEventListener('hashchange', listener);
     return () => browser.removeEventListener('hashchange', listener);
   }

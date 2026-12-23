@@ -1,5 +1,7 @@
 # architecture
 
+Wall art owns [project state](specs/wall-art-projects.md). `projects/document.ts` validates portable data. `useWallArt` records accepted revisions. `projects/useProjects.ts` keeps the open write token separate from the library listing. `projects/store.ts` checks tokens and capacity in the same IndexedDB transaction as each write. The shell recognizes the two additional Design routes; only the tool interprets share content.
+
 Schema 5 keeps palette metadata outside generator 4. `DesignClient` assigns material slots to accepted parts and shares the mesh buffers with preview and export. See the [editor plan](plans/wall-art-editor.md).
 
 - [Stack, module boundaries and data flow](engineering/module-boundaries.md)
