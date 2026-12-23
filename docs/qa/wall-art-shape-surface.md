@@ -2,11 +2,32 @@
 
 [Plan](../plans/wall-art-shape-surface.md) · [Tasks](../tasks/wall-art-shape-surface.md)
 
+## P6 Windows console qualification
+
+2026-12-23, `30e8555` plus batch glyph reuse and parallel STEP verification.
+The [separate console procedure](../guides/debugging.md) passed the six
+previous failures serially, then `npm.cmd run check:awake` passed scaffold,
+type checks, build, 190 Node (424 s) and 90 browser tests (4.5 min).
+Local `artifacts/p6-window{,-gate}.log`. No affinity or power override.
+The same production probe measured 11.98 s in a separate process and 45.85 s
+directly in the background terminal after the gate. Launch context matters;
+the exact Windows scheduling mechanism remains unresolved.
+
+Separate console `node scripts/qualify-shape-surface-app.mjs` on the gate build:
+`artifacts/wall-art-shape-surface/application-2026-12-23T07-03-08.625Z/`.
+100 parts cold/warm/replacement 10.68/15.32/15.29 s; STEP/STL/3MF exports
+9.08/0.72/0.99 s. Cancellation acknowledged in 72.26 ms. Sampled peak across
+157 samples: 1,683,984,384 of 2,000,000,000 bytes. Sampling can miss spikes;
+no separate 3MF sample. One 512-piece wave completed in 83.33 s. Dense Spiral
+and Random rejected safely at operation and batch limits. The measured starter
+remains 100 parts; 4,000 is a hard ceiling. Prior slicer evidence below applies
+to its original fixtures. No new physical print.
+
 ## Starter recheck 21395a3
 
-2026-12-22, Windows, Node 26.12.1. P6 blocked (AC-8 and dependent browser
-journeys). The qualification below describes its original run. Application and
-native test sources are unchanged since `4abcebc`.
+2026-12-22, Windows, Node 26.12.1. This run blocked P6 (AC-8 and dependent
+browser journeys). Application and native test sources at that revision
+were unchanged since `4abcebc`.
 
 - `node --test --test-concurrency=1 tests/wall-art-footprint-native.test.mjs`:
   five 30 s outline timeouts, including Spiral. The awake request alone left
@@ -31,6 +52,161 @@ native test sources are unchanged since `4abcebc`.
   assertion alone does not establish a 120 s application timeout.
 
 Local logs: `artifacts/phase03-21395a3-{focused-awake,focused-affinity,focused-combined,gate,browser-serial}.log`.
+
+### P6 part cost — 30e8555, 2026-12-22
+
+Local Node diagnostics, Windows, Core Ultra 9 185H. `artifacts/p6-part-profile.mjs`
+timed production parts batches for cells 17–32 after partition. Three v3 starter
+runs took 14.01/15.94/11.03 s. Pooled time: identification 37.8%, solid
+construction 34.3%, mesh and checks 21.7%, field 0.7%, remainder 5.5%.
+V2 defaults took 5.92/2.97 s, v3 straight sides 12.39/6.87 s, v3 engraving
+depth zero 11.45/8.25 s. Curved starter: 17,144 triangles versus 2,056 for
+straight sides or v2. These are distinct outputs, not equivalent replacements.
+
+`artifacts/p6-lanes.mjs` used fresh production batch workers for six fixed
+16-part batches, excluding partition, clearance and UI. In order, 3/1/2/3
+lanes took 225.22/247.08/224.92/37.42 s with matching per-batch triangle counts.
+These are offline timings, not runs of the application watchdog. Same-lane
+variation prevents a scaling conclusion. Capture worker CPU versus elapsed time
+and processor frequency in slow and fast runs before changing concurrency.
+
+### P6 batch engraving fix
+
+2026-12-22, working tree on `30e8555`. Generator 3 now shares digit templates
+within each native parts batch. `artifacts/p6-repeat.mjs` ran cells 17–32 three
+times per version after partition, fresh kernel per batch, same process per version.
+All serialized part records matched, including archives. Counted operations fell
+4,541 → 3,348; triangles stayed at 17,144 and WASM at 208,732,160 bytes.
+
+| Version | Wall seconds | Generating thread CPU seconds |
+|---|---|---|
+| Before | 31.44 / 41.46 / 61.50 | 6.55 / 5.95 / 6.56 |
+| After | 89.49 / 11.50 / 13.13 | 6.48 / 6.38 / 4.91 |
+
+Even a standalone 500M-iteration integer loop (six runs) took 9.12–16.58 s
+wall versus 3.63–6.72 s thread CPU. No reliable elapsed speedup or isolated
+cold-start cause. Next: trace scheduling and waits during production startup.
+`npm.cmd run check:awake` (launcher affinity `0x555`) passed build, type checks
+and 190 Node tests including AC-8 shared versus isolated archive equality.
+71/90 browser tests passed; readiness timeouts persist (`artifacts/p6-glyph-gate.log`).
+
+### P6 Windows scheduling check
+
+Same working tree and 16-part benchmark, 2026-12-22. `artifacts/p6-state.ps1`
+sampled the Node main thread externally. First parts batch per launch:
+
+| Launcher affinity | Wall s | Thread CPU s | Subsequent batches, wall s |
+|---|---:|---:|---|
+| Default | 142.37 | 9.52 | 19.97 / 20.22 |
+| Process-only `0x555` | 14.97 | 9.72 | 9.72 / 9.65 |
+| All 22 restored | 91.68 | 8.58 | 19.48 / 21.78 |
+
+During seconds 13–149 of the first process, 340 samples were Ready, 27
+Running, 8 Unknown and none Wait. Samples are irregular, not elapsed-time
+fractions. Scheduling delay is evident; core parking and competing processes
+are possible contributors. The measured launcher job reported no CPU rate cap.
+Local `artifacts/p6-samples-{0,1365,4194303}.csv`. Check browser workers
+separately before attributing the production timeout to this mechanism.
+
+### P6 Chromium scheduling and power comparison
+
+2026-12-22, same working tree on `30e8555`. Five fresh headless Chromium
+launches against the production build, default Generator 3 Wave starter.
+Balanced base plan; original Best performance overlay restored after each
+Balanced trial. Affinity applied to the launcher only for the test process tree.
+
+| Mode | Logical CPUs | Navigation to ready | Dedicated worker Ready samples | CrossDeviceService CPU s |
+|---|---:|---:|---:|---:|
+| Best performance | 22 | 120 s generation limit | 721/827 | 208.36 |
+| Balanced | 22 | 120 s generation limit | 935/1196 | 223.53 |
+| Best performance | 6 (`0x555`) | 53.31 s | 172/273 | 61.27 |
+| Balanced | 6 (`0x555`) | 55.47 s | 416/554 | 108.05 |
+| Best performance | 22 | 120 s generation limit | 382/467 | 196.09 |
+
+Both successes showed 100 parts at 497.50 × 497.50 × 58.43 mm. Neither met
+30 s readiness. Ready means runnable; irregular samples across dedicated
+threads do not measure elapsed fractions. CrossDeviceService led background
+CPU use among processes present at both endpoints. It remained active throughout;
+its causal contribution is unknown. Keep three initial workers. No evidence
+that GPU work would resolve scheduling delays. Local diagnostics:
+`artifacts/p6-browser.{ps1,mjs}`, `artifacts/p6-browser-*.csv` and `*-load.txt`.
+
+After stopping CrossDeviceService with permission, a fresh Best performance
+run on all 22 logical processors reached the 100-part preview in 40.24 s
+(`artifacts/p6-browser-stopped.csv`). The process was still stopped afterward.
+One run cannot establish causation. The 30 s readiness check remains unmet.
+
+### P6 post-stop verification
+
+2026-12-22, same working tree. Without diagnostic sampling, production
+`wall-art-core.spec.ts:174` passed twice with the original 30 s readiness
+assertion (`artifacts/p6-post-stop-ready.log`). `npm.cmd run check:awake`
+with default affinity passed 188 Node tests; continuous assembly and spiral
+export hit 120 s before browser tests ran (`artifacts/p6-post-stop-gate.log`).
+Serial focused rerun with process-only `0x555`: assembly passed in 116.47 s,
+spiral timed out again. `node --import ./artifacts/p6-stage.mjs --test
+--test-name-pattern='production spiral' tests/wall-art-v3-runtime.test.mjs`
+with default affinity measured 58.97 s building four parts (56.17 s thread
+CPU), 1.20 s writing STEP and 16.98 s for native reimport and checks.
+The independent reader stage had about 42 s left and did not finish. A second
+profile measured 0.135 s for initialization. The test timed out inside
+`ReadStepFile`, before independent geometry assertions. No invalid output was
+reported, but verification is incomplete.
+
+### P6 parallel STEP verification
+
+2026-12-23, working tree on `30e8555`. The independent reader loaded the exact
+1,797,814-byte spiral fixture in 35.85 s (four meshes). The sequential test
+passed once in 113.06 s after the timeouts. The export fixture now runs one
+independent STEP reader alongside native reimport on the same bytes. Both
+must pass within the existing deadline, with the same mesh and bounds checks.
+
+Focused spiral export and continuous assembly passed in 96.39 s and 88.40 s.
+`npm.cmd run check:awake` passed 190/190 Node tests (spiral 89.22 s, assembly
+88.01 s), then 78/90 browser tests. `npx.cmd playwright test --last-failed
+--workers=1` passed 6/12. All six remaining failures waited for `Model ready.`
+See local `artifacts/p6-reader-gate.log` and `artifacts/p6-reader-serial.log`.
+
+### P6 native operation profile
+
+2026-12-23, 30e8555 with the batch glyph and STEP reader changes. Local
+`artifacts/p6-native-cost.mjs` instrumented three 16-part runs (17–32).
+Of 26.49 s elapsed, native fuses took 7.34 s (27.7%), engraving cuts 3.63 s
+(13.7%), and translations 0.046 s (0.17%). These are elapsed times in a
+single worker, not browser CPU shares. Seven distinct heights yielded 16
+distinct height/local face archive pairs in a separate probe.
+
+Rejected a same-frame clone and validation reuse experiment: serialized
+parts changed despite equal triangle counts. After rollback `node artifacts/p6-repeat.mjs`
+matched the saved parts three times (3,348 operations, 17,144 triangles;
+7.62–15.70 s elapsed, 5.81–7.49 s thread CPU).
+
+`npx.cmd playwright test --last-failed --workers=1`: all six missed `Model ready.`
+at 30 s (`artifacts/p6-native-focused.log`). `npm.cmd run check:awake` stopped
+before browsers: 189/190 Node passed, continuous ring fixture timed out at
+30.11 s (`artifacts/p6-native-gate.log`). Isolated `continuous ring tops`
+passed all four outlines (53.51 s total; separate per-fixture deadlines).
+
+### P6 browser startup trace
+
+2026-12-23, same working tree. All six serial failures occurred on the first
+`Model ready.` after navigation. Production core lines 147 and 175, layouts
+line 73 in both builds and development layouts line 122 showed 48/100 parts.
+Production layouts line 122 showed 96/100. These counts reflect completed
+batches, not a stall at an individual part (`artifacts/p6-ready-snapshots.txt`).
+
+Fresh Chromium sessions, elapsed seconds from navigation, one run per build:
+
+| Build | Start parts | 48 done | 64 done | 96 done | Ready |
+|---|---:|---:|---:|---:|---:|
+| Production | 2.29 | 18.55 | 30.55 | 31.87 | 33.40 |
+| Development | 4.58 | 22.29 | 45.69 | 47.26 | 50.64 |
+
+A separate instrumented development run (`artifacts/p6-browser.mjs`,
+`artifacts/p6-part-dev.log`) summed elapsed times inside 100 `buildPartV3`
+calls: planar solid construction 38.1%, identification 38.0%, mesh and checks
+21.8%, preparation 0.9%, other 1.2%. These overlapping worker measurements
+are not percentages of navigation time. No single failed part was observed.
 
 ## Integrated production qualification — 2026-11-10
 

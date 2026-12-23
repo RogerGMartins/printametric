@@ -1,9 +1,8 @@
 // A fresh native heap per family checks the real v2 output, including private
 // archive restoration and the bounded STEP/3MF writers intended for integration.
 import assert from 'node:assert/strict';
-import { parentPort, workerData } from 'node:worker_threads';
+import { parentPort, workerData, Worker } from 'node:worker_threads';
 import { importSTEP, measureShapeVolumeProperties } from 'replicad';
-import initReader from 'occt-import-js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { unzipSync, strFromU8 } from 'fflate';
 import { loadKernel } from './wall-art-kernel.mjs';
@@ -12,10 +11,9 @@ import { buildPartV2 } from '../../src/tools/wall-art/geometry/generate-v2.ts';
 import { buildPartV3 } from '../../src/tools/wall-art/geometry/generate-v3.ts';
 import { layoutParametersV3 } from '../../src/tools/wall-art/model/validation-v3.ts';
 import { surfaceContourIdentity } from '../../src/tools/wall-art/model/part-identity.ts';
-import { measureBoundaryVolume, removeCollapsedTriangles } from '../../src/tools/wall-art/geometry/surface-mesh.ts';
+import { measureBoundaryVolume } from '../../src/tools/wall-art/geometry/surface-mesh.ts';
 import { createGlyphTemplates } from '../../src/tools/wall-art/geometry/engraving.ts';
 import { validateSolid } from '../../src/shared/geometry/kernel.ts';
-import { validateMesh, weldMesh } from '../../src/shared/geometry/validate-mesh.ts';
 import { serializeSTEP } from '../../src/shared/export/step.ts';
 import { serializeSTL } from '../../src/shared/export/stl.ts';
 import { archiveNative, restoreNative } from './native-snapshot.mjs';
@@ -42,7 +40,7 @@ try {
   let engraved=0,curved=false;
   try {
     for(const base of partition.bases){
-      const result=surface?buildPartV3(kernel,p,base,()=>{}):buildPartV2(kernel,p,base,()=>{},templates);
+      const result=surface?buildPartV3(kernel,p,base,()=>{},templates):buildPartV2(kernel,p,base,()=>{},templates);
       try{
         parts.push(result.part);snapshots.push(await archiveNative(kernel,result.solid,result.part.id));
         engraved+=Number(result.identification.status==='engraved');
@@ -61,37 +59,39 @@ try {
   const chunks=[];
   await assembleSTEP(fragments,{async write(bytes){chunks.push(bytes);}});
   const step=new Uint8Array(await new Blob(chunks).arrayBuffer());
-  const imported=await importSTEP(new Blob([step]));
-  try{
-    const solids=imported.solids,faces=imported.faces,properties=measureShapeVolumeProperties(imported);
+  // One independent reader can check the same bytes while native reimport runs.
+  const reader=new Worker(new URL('./layout-step-reader.mjs',import.meta.url),{workerData:{step,surface,count:parts.length}});
+  try {
+    const independent=new Promise((resolve,reject)=>{
+      reader.once('message',resolve);
+      reader.once('error',reject);
+      reader.once('exit',code=>reject(Error(`STEP reader exited without results (${code})`)));
+    });
+    const [readerParts]=await Promise.all([independent,checkNativeStep()]);
+    closeBounds(boundsOf(readerParts),expected,.05);
+  } finally { await reader.terminate(); }
+
+  async function checkNativeStep(){
+    const imported=await importSTEP(new Blob([step]));
     try{
-      assert.equal(solids.length,parts.length);solids.forEach(solid=>validateSolid(kernel,solid));
-       const nativeVolume=surface?measureBoundaryVolume(imported).nativeVolume:properties.volume;
-       assert.ok(Math.abs(nativeVolume-volume)/volume<=.001);
-      if(curved)assert.ok(faces.some(face=>face.geomType!=='PLANE'),'STEP must retain native curved surfaces');
-    }finally{properties.delete();solids.forEach(solid=>solid.delete());faces.forEach(face=>face.delete());}
-    const box=imported.boundingBox;
-    try{
-      // STEP has no cached triangulation. Spline control hulls can enlarge its native box;
-      // the independent reader below checks actual surface bounds at the same tolerance.
-      if(surface)for(let axis=0;axis<3;axis++){
-        assert.ok(box.bounds[0][axis]<=expected.min[axis]+.05);
-        assert.ok(box.bounds[1][axis]>=expected.max[axis]-.05);
-      }
-      else closeBounds({min:box.bounds[0],max:box.bounds[1]},expected,.05);
-    }finally{box.delete();}
-  }finally{imported.delete();}
-  const reader=await initReader(),independent=reader.ReadStepFile(step,{linearUnit:'millimeter',linearDeflectionType:'absolute_value',linearDeflection:.01,angularDeflection:Math.PI/36});
-  assert.equal(independent.success,true);assert.equal(independent.meshes.length,parts.length);
-  const readerParts=independent.meshes.map(mesh=>{
-    // Independent STEP tessellation has its own bounded diagnostic allowance;
-    // canonical/exported meshes still passed the unchanged 100k part limit.
-    const imported=surface?removeCollapsedTriangles({vertices:mesh.attributes.position.array,triangles:mesh.index.array}).mesh
-      :weldMesh(mesh.attributes.position.array,mesh.index.array);
-    const checked=validateMesh(imported,surface?500_000:100_000);
-    return {bounds:checked.bounds,translation:[0,0,0]};
-  });
-  closeBounds(boundsOf(readerParts),expected,.05);
+      const solids=imported.solids,faces=imported.faces,properties=measureShapeVolumeProperties(imported);
+      try{
+        assert.equal(solids.length,parts.length);solids.forEach(solid=>validateSolid(kernel,solid));
+        const nativeVolume=surface?measureBoundaryVolume(imported).nativeVolume:properties.volume;
+        assert.ok(Math.abs(nativeVolume-volume)/volume<=.001);
+        if(curved)assert.ok(faces.some(face=>face.geomType!=='PLANE'),'STEP must retain native curved surfaces');
+      }finally{properties.delete();solids.forEach(solid=>solid.delete());faces.forEach(face=>face.delete());}
+      const box=imported.boundingBox;
+      try{
+        // Spline control hulls can enlarge the native box. The independent reader checks actual bounds.
+        if(surface)for(let axis=0;axis<3;axis++){
+          assert.ok(box.bounds[0][axis]<=expected.min[axis]+.05);
+          assert.ok(box.bounds[1][axis]>=expected.max[axis]-.05);
+        }
+        else closeBounds({min:box.bounds[0],max:box.bounds[1]},expected,.05);
+      }finally{box.delete();}
+    }finally{imported.delete();}
+  }
   const stepText=new TextDecoder().decode(step);
   for(const part of parts)assert.ok(stepText.includes(`'${part.id}'`),'Native STEP part name');
 

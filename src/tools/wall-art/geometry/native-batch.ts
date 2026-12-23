@@ -46,7 +46,7 @@ export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
       result.retainedBytes=result.step.length;check();return result;
     } finally {solids.forEach(solid=>solid.delete());}
   }
-  const templates=surface?undefined:createGlyphTemplates(kernel,count);
+  const templates=data.stage==='parts'?createGlyphTemplates(kernel,count):undefined;
   try {
     if(data.stage==='partition')for(const cell of data.items){
       if(!work)result.operations+=20;
@@ -57,7 +57,7 @@ export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
     }
     else if(data.stage==='parts')for(const base of data.items){
       work?.beginPart();
-      const built=surface?buildPartV3(kernel,surface,base,number=>work!.evaluate(number)):buildPartV2(kernel,p,base,count,templates);
+      const built=surface?buildPartV3(kernel,surface,base,number=>work!.evaluate(number),templates):buildPartV2(kernel,p,base,count,templates);
       try {
         const snapshot=await archiveNative(kernel,built.solid,built.part.id);
         const {solid: _solid,...metadata}=built;

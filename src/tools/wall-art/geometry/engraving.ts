@@ -21,15 +21,15 @@ export type CountOperation = () => void;
 export function createGlyphTemplates(kernel: Kernel, count: CountOperation) {
   const templates = new Map<number, AnyShape>();
   return {
-    get(digit: number): AnyShape {
+    get(digit: number, charge = count): AnyShape {
       const cached=templates.get(digit);if(cached)return cached;
       let joined: AnyShape | undefined;
       try {
         for(const points of digitPolygons(digit)) {
-          count();const bar=makePolygon(points.map(([x,y])=>[x,-y,0]));
+          charge();const bar=makePolygon(points.map(([x,y])=>[x,-y,0]));
           if(!joined)joined=bar;
           else{
-            try{count();const next=nativeBoolean(kernel,'fuse',joined,bar);joined.delete();joined=next;}
+            try{charge();const next=nativeBoolean(kernel,'fuse',joined,bar);joined.delete();joined=next;}
             finally{bar.delete();}
           }
         }
@@ -40,7 +40,7 @@ export function createGlyphTemplates(kernel: Kernel, count: CountOperation) {
     dispose(){templates.forEach(shape=>shape.delete());templates.clear();},
   };
 }
-type GlyphTemplates = ReturnType<typeof createGlyphTemplates>;
+export type GlyphTemplates = ReturnType<typeof createGlyphTemplates>;
 
 function compound(kernel: Kernel, shapes: AnyShape[]): AnyShape {
   const builder = new kernel.TopoDS_Builder(), result = new kernel.TopoDS_Compound();
@@ -80,7 +80,7 @@ function footprint(kernel: Kernel, number: number, height: number, mark: boolean
   try {
     const text=String(number),scale=height/10,width=(text.length*7-1)*scale,offsetY=height/2-(mark?2.9:0);
     for(const [index,digit] of [...text].entries()) {
-      count();const scaled=nativeScale(kernel,templates.get(Number(digit)),scale);
+      count();const scaled=nativeScale(kernel,templates.get(Number(digit),count),scale);
       try{digits.push(nativeTranslate(kernel,scaled,-width/2+index*7*scale,offsetY,0));}
       finally{scaled.delete();}
     }

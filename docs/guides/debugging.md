@@ -28,6 +28,15 @@
   cause unrelated Node/browser timeouts. Explicit Sleep or lid closure still wins.
   The wrapper uses built-in Windows PowerShell and
   [SetThreadExecutionState](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate).
+  If native jobs slow down in a background terminal, run the same gate in a
+  separate Windows console. From PowerShell at the repository root:
+
+  ```powershell
+  New-Item -ItemType Directory -Force artifacts | Out-Null
+  $p = Start-Process cmd.exe -ArgumentList '/c npm.cmd run check:awake > artifacts\check-console.log 2>&1' -PassThru
+  $p.WaitForExit()
+  if ($p.ExitCode) { throw "Check failed ($($p.ExitCode)). See artifacts/check-console.log" }
+  ```
   To diagnose a suspected suspension, inspect System events from
   `Microsoft-Windows-Kernel-Power` (Modern Standby entry 506 / exit 507) and compare
   their timestamps with the failed run. CI continues to use `npm run check`.

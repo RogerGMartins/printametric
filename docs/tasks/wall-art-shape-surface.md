@@ -2,8 +2,10 @@
 
 [Plan](../plans/wall-art-shape-surface.md) · [Evidence](../qa/wall-art-shape-surface.md)
 
-P0–P7 implemented. **P6 re-verification blocked; P7 handoff pending** at `21395a3`.
-Profile the [100-part starter timeout](../qa/wall-art-shape-surface.md#starter-recheck-21395a3) before repeating the browser gate.
+**P0–P7 done under the approved bounded-generation contract.**
+[Windows re-verification and handoff](../qa/wall-art-shape-surface.md#p6-windows-console-qualification):
+190 Node and 90 browser checks passed. Use the documented separate console
+for unattended verification on this host. Movement requires separate approval.
 
 ## Ordered tasks and completion checks
 

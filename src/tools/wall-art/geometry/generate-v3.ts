@@ -8,6 +8,7 @@ import { validateParametersV3 } from '../model/validation-v3.ts';
 import { partTopologyKey } from '../model/part-identity.ts';
 import type { BaseContour } from './layout-metadata.ts';
 import type { CanonicalPartV2 } from './generate-v2.ts';
+import type { GlyphTemplates } from './engraving.ts';
 import { selectNativeAnchor } from './surface-anchor.ts';
 import { nativeFootprintMoments } from './surface-footprint.ts';
 import { buildPlanarFootprint } from './surface-planar-native.ts';
@@ -18,7 +19,7 @@ import { meshBoundarySurface, type SurfaceMeshCandidate } from './surface-mesh.t
 import { GENERATOR_3_SPIRAL_CENTER } from './spiral-center.ts';
 import { nativeExtrude, nativeTranslate, requireSolid } from './native-operations.ts';
 
-export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour, charge: (count: number) => void): CanonicalPartV2 {
+export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour, charge: (count: number) => void, templates?: GlyphTemplates): CanonicalPartV2 {
   const p = validateParametersV3(input);
   if (!source.id.startsWith('wa-g3-') || !Number.isSafeInteger(source.mapNumber) || source.mapNumber < 1 || source.mapNumber > 4000)
     throw new DesignError('IDENTITY', 'Generator 3 requires a numbered native contour.');
@@ -53,7 +54,7 @@ export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour,
           p.depth * (1 - blend) * coefficients[1]! / (fitted?.scale ?? 1), p.depth * (1 - blend) * coefficients[2]! / (fitted?.scale ?? 1)],
       }), translation: [...anchor.point, 0], physicalHeightErrorMm: p.depth * (blend * mean.error + (1 - blend) * (fitted?.fitted?.error ?? mean.error)) };
     } else bare = buildBoundarySurface(kernel, p, { footprint: source, spiralCenter: GENERATOR_3_SPIRAL_CENTER, charge });
-    final = identifyFootprintCandidate(kernel, p, source, bare);
+    final = identifyFootprintCandidate(kernel, p, source, bare, templates);
     surfaceErrorLedger(kernel, final, p.topRatio);
     const checked = meshBoundarySurface(final), translation = final.translation;
     const box = final.solid.boundingBox;
