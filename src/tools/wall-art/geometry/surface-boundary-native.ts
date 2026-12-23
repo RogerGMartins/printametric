@@ -60,7 +60,7 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
       const square = (half: number) => own(makePolygon([[origin[0] - half, origin[1] - half, 0], [origin[0] + half, origin[1] - half, 0], [origin[0] + half, origin[1] + half, 0], [origin[0] - half, origin[1] + half, 0]]));
       baseFace = square(width / 2); topFace = square(width * parameters.topRatio / 2);
     }
-    const mean = !parameters.stepBlend ? { mean: 0, error: 0 } : footprint
+    const mean = !parameters.stepBlend && !footprint?.id?.startsWith('wa-g4-') ? { mean: 0, error: 0 } : footprint
       ? nativeFootprintMoments(kernel, footprint, parameters, { anchor: origin, spiralCenter, ...(charge ? { charge } : {}) })
       : rectangleSurfaceMoments(parameters, { minX: origin[0] - width / 2, maxX: origin[0] + width / 2,
         minY: origin[1] - width / 2, maxY: origin[1] + width / 2 }, spiralCenter);
@@ -177,6 +177,7 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
     return { solid: finalSolid, poles, topFaces: topFaces.length, freeEdges, boundaryCurves, originalBoundaryPoles, maximumBoundaryReductionMm, profileDegree: verticalDegree,
       profilePositionErrorMm: profile.error * radius * (1 - parameters.topRatio), maximumContourApproximationMm,
       boundaryComparisons: work.comparisons, curveRejections: work.rejections, physicalHeightErrorMm,
+      surfaceMean: mean.mean,
       ...(footprint ? { anchorCertificate, translation: [...origin, 0] as [number, number, number], mesh: (options: SurfaceMeshOptions) => meshWithNativeVertices(kernel, finalSolid, options) } : {}) };
   } catch (error) { solid?.delete(); throw error; }
   finally { scope.dispose(); }

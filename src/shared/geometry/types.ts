@@ -8,6 +8,9 @@ export interface Part {
   translation: Vector3;
   bounds: Bounds;
   volume: number;
+  meshVolume?: number;
+  surfaceMean?: number;
+  material?: {slot:number; colour:string; label:string};
   mesh: Mesh;
 }
 export interface ModelResult {

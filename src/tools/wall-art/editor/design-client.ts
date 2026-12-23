@@ -2,7 +2,8 @@
  * worker path; generators 2/3 retain immutable archives outside disposable heaps. */
 import type { ExportFormat,ModelResult } from '../../../shared/geometry/types.ts';
 import { DesignError, LIMITS } from '../model/budget.ts';
-import { definitionDigest,validateDesignDefinition,type DesignDefinition } from '../model/definition.ts';
+import { definitionDigest,validateSavedDefinition,type SavedDefinition as DesignDefinition } from '../model/definition.ts';
+import { bandFor, defaultPalette, validatePalette } from '../model/colour.ts';
 import { DEFAULT_PARAMETERS_V4 } from '../model/parameters-v4.ts';
 import { upgradePartCorrespondence } from '../model/part-identity.ts';
 import { generateLayout,type LayoutHost,type LayoutProgress } from '../geometry/layout-coordinator.ts';
@@ -11,6 +12,15 @@ import type { WorkerPort } from '../geometry/protocol.ts';
 import { WallArtClient } from './worker-client.ts';
 import type { exportLayout } from './layout-export.ts';
 
+function assign(definition:DesignDefinition,result:ModelResult){
+  if(definition.modelSchemaVersion!==5)return result;
+  const {palette,parameters:{width,height}}=definition;
+  return {...result,parts:result.parts.map(part=>{
+    if(!Number.isFinite(part.surfaceMean))throw new DesignError('SAMPLE','Missing surface sample. Regenerate the design.');
+    const slot=bandFor(palette,part.id,part.surfaceMean!,part.translation,width,height);
+    return {...part,material:{slot,colour:palette.colours[slot-1]!,label:palette.labels[slot-1]!}};
+  })};
+}
 export interface AcceptedDefinition {
   definition:DesignDefinition;result:ModelResult;originalBytes:Uint8Array|null;layout:LayoutSnapshot|null;
 }
@@ -25,7 +35,7 @@ export type LayoutDownload=Awaited<ReturnType<typeof exportLayout>>;
 export interface DesignClientHost extends LayoutHost {
   createLegacy:()=>WorkerPort;
   exportLayout:typeof exportLayout;
-  download:(data:Uint8Array<ArrayBuffer>|LayoutDownload,format:ExportFormat,revision:number)=>void;
+  download:(data:Uint8Array<ArrayBuffer>|LayoutDownload,format:ExportFormat,revision:number,manifest?:Uint8Array<ArrayBuffer>)=>void;
 }
 type Candidate={definition:DesignDefinition;originalBytes:Uint8Array|null;upgrade:boolean;source?:AcceptedDefinition};
 export class DesignClient {
@@ -43,11 +53,19 @@ export class DesignClient {
   private readonly changed:(snapshot:DesignSnapshot)=>void;
   constructor(host:DesignClientHost,changed:(snapshot:DesignSnapshot)=>void){this.host=host;this.changed=changed;}
   private publish(patch:Partial<DesignSnapshot>){if(this.disposed)return;this.snapshot={...this.snapshot,...patch};this.changed(this.snapshot);}
-  start(){this.submit({modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4}});}
+  start(){this.submit({modelSchemaVersion:5,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4},palette:defaultPalette()});}
+  recolour(value:unknown){
+    const accepted=this.snapshot.accepted;
+    if(accepted?.definition.modelSchemaVersion!==5||this.snapshot.upgrade)return;
+    const palette=validatePalette(value),definition={...accepted.definition,palette};
+    const result=assign(definition,accepted.result);
+    for(const job of [this.pending,this.queued])if(job?.definition.modelSchemaVersion===5&&!job.originalBytes&&!job.upgrade)job.definition={...job.definition,palette};
+    this.publish({accepted:{...accepted,definition,result,originalBytes:null,layout:accepted.layout&&{...accepted.layout,result}}});
+  }
   submit(value:unknown,originalBytes:Uint8Array|null=null,upgrade=false){
-    const definition=validateDesignDefinition(value);
+    const definition=validateSavedDefinition(value);
     const source=this.snapshot.accepted;
-    if(upgrade&&(!source||source.definition.generatorVersion>=definition.generatorVersion||definition.generatorVersion<3))
+    if(upgrade&&(!source||source.definition.modelSchemaVersion>=definition.modelSchemaVersion||definition.generatorVersion<3))
       throw new DesignError('VERSION','Choose a newer surface generator.');
     const candidate={definition,originalBytes,upgrade,...(upgrade&&source?{source}:{})};
     if(this.disposed)return;
@@ -57,6 +75,8 @@ export class DesignClient {
     this.run(candidate);
   }
   private accept(candidate:Candidate,result:ModelResult,layout:LayoutSnapshot|null){
+    result=assign(candidate.definition,result);
+    if(layout)layout={...layout,result};
     const ack=layout?.exclusionKey===this.snapshot.accepted?.layout?.exclusionKey?this.snapshot.acknowledgedKey:'';
     this.pending=null;
     if(layout){this.legacyListening=false;this.legacy?.dispose();this.legacy=null;}
@@ -145,7 +165,7 @@ export class DesignClient {
     }
     this.publish({error:null});
   }
-  retry(){const definition=this.snapshot.accepted?.definition??{modelSchemaVersion:4 as const,generatorVersion:4 as const,parameters:{...DEFAULT_PARAMETERS_V4}};
+  retry(){const definition=this.snapshot.accepted?.definition??{modelSchemaVersion:5 as const,generatorVersion:4 as const,parameters:{...DEFAULT_PARAMETERS_V4},palette:defaultPalette()};
     if(definition.generatorVersion===1){this.legacy?.dispose();this.legacy=null;}
     this.submit(definition,this.snapshot.accepted?.originalBytes??null);}
   export(format:ExportFormat){
@@ -159,7 +179,12 @@ export class DesignClient {
     this.publish({exporting:format});
     void this.host.exportLayout(accepted.layout,format,this.snapshot.acknowledgedKey,this.host,controller.signal).then(download=>{
       if(this.disposed||controller.signal.aborted){void download.release();return;}
-      try {this.host.download(download,format,accepted.result.revision);}
+      try {
+        const manifest=format==='stl'&&accepted.definition.modelSchemaVersion===5?
+          new TextEncoder().encode(JSON.stringify({revision:accepted.result.revision,units:'mm',
+            parts:accepted.result.parts.map(({id,mapNumber,material})=>({id,mapNumber,material}))})):undefined;
+        this.host.download(download,format,accepted.result.revision,manifest);
+      }
       catch(error){void download.release();throw error;}
     }).catch(error=>{if(!this.disposed&&!controller.signal.aborted)this.fail(error);}).finally(()=>{
       if(this.exporting===controller){this.exporting=null;this.publish({exporting:null});this.pump();}

@@ -1,6 +1,6 @@
 # Wall art 05 — integrated editor, colours and original presets
 
-Status: **DRAFT for user review; functional integration, not a Gridline redesign.**
+Status: **Approved 2026-12-23; in qualification.** [Technical plan](../plans/wall-art-editor.md) · [Evidence and gaps](../qa/wall-art-editor.md).
 Depends on [04](wall-art-movement.md). Authority: [suite](wall-art.md).
 Acceptance prefix: `WA-EDIT`. Proposed model schema/generator: `5/4`.
 
@@ -12,7 +12,7 @@ This does not approve the catalogue, colours, or expanded controls in phase 05.
 Phase 02 has approved a minimal 3D/Numbered plan toggle, paged part lookup,
 exclusion acknowledgment and explicit v1 upgrade. Reuse its contracts under the
 [measured-capacity continuation](../investigations/layout-timing.md#measured-capacity-continuation--approved);
-those controls are not implemented yet. Presets must retain explicit generator
+those controls are now available. Presets must retain explicit generator
 versions and must not silently add engraving to upgraded phase-01 files.
 
 ## Problem and user journey

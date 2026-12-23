@@ -11,15 +11,16 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? fallback : this.props.children; }
 }
-type CameraAction = 'Fit view' | 'Front view' | 'Isometric view' | 'Rotate left' | 'Rotate right' | 'Zoom in' | 'Zoom out';
-const cameraActions: CameraAction[] = ['Fit view', 'Front view', 'Isometric view', 'Rotate left', 'Rotate right', 'Zoom in', 'Zoom out'];
-function Scene({ result, action }: { result: ModelResult; action: { name: CameraAction; sequence: number } }) {
+const cameraActions = ['Fit view','Front view','Isometric view','Rotate left','Rotate right','Zoom in','Zoom out','Side view','Pitch up','Pitch down','Pan left','Pan right','Pan up','Pan down'] as const;
+type CameraAction=typeof cameraActions[number];
+function Scene({ result, action, wire, light, offset }: { result: ModelResult; action: { name: CameraAction; sequence: number };wire:boolean;light:number|null;offset:number }) {
   const { camera, gl, size, invalidate } = useThree();
   const [controls, setControls] = useState<OrbitControls | null>(null);
   const consumedAction = useRef<{ camera: OrthographicCamera; sequence: number } | null>(null);
   useEffect(() => {
     camera.up.set(0, 0, 1);
-    const orbit = new OrbitControls(camera, gl.domElement); orbit.enablePan = false; orbit.enableDamping = false;
+    const orbit = new OrbitControls(camera, gl.domElement);
+    orbit.minPolarAngle=.000001;orbit.maxPolarAngle=Math.PI-.000001;
     const redraw = () => invalidate();
     orbit.addEventListener('change', redraw); setControls(orbit);
     return () => { orbit.removeEventListener('change', redraw); orbit.dispose(); };
@@ -27,19 +28,30 @@ function Scene({ result, action }: { result: ModelResult; action: { name: Camera
   useEffect(() => {
     if (!(camera instanceof OrthographicCamera) || !controls) return;
     const [x, y, z] = result.bounds.max.map((value, index) => value - result.bounds.min[index]!);
-    const radius = Math.hypot(x!, y!, z!) / 2;
+    const radius = Math.hypot(x!, y!, z!+offset) / 2;
     const target = new Vector3(...result.bounds.min).add(new Vector3(...result.bounds.max)).multiplyScalar(0.5);
+    target.z+=offset/2;
+    const fit=Math.min(size.width,size.height)/(radius*2.35);
+    controls.minZoom=fit/20;controls.maxZoom=fit*10;
     const zoom = action.name === 'Zoom in' || action.name === 'Zoom out';
     const rotate = action.name === 'Rotate left' || action.name === 'Rotate right';
     // A new camera needs framing. Model/viewport updates must not replay a button
     // command, including when StrictMode reconnects the orbit controls.
-    if (consumedAction.current?.camera !== camera || (!zoom && !rotate)) {
+    if (consumedAction.current?.camera !== camera || (action.name.endsWith('view') && consumedAction.current.sequence!==action.sequence)) {
       controls.target.copy(target);
-      camera.position.copy(target).add(action.name === 'Front view' ? new Vector3(0, -0.001, radius * 3) : new Vector3(radius * 0.6, -radius * 1.25, radius * 2.6));
-      camera.zoom = Math.min(size.width, size.height) / (radius * 2.35);
+      camera.position.copy(target).add(action.name === 'Front view' ? new Vector3(0, -0.001, radius * 3) : action.name==='Side view'?new Vector3(radius*3,0,0):new Vector3(radius * 0.6, -radius * 1.25, radius * 2.6));
+      camera.zoom = fit;
     } else if (consumedAction.current.sequence !== action.sequence) {
-      if (zoom) camera.zoom = Math.max(0.05, Math.min(20, camera.zoom * (action.name === 'Zoom in' ? 1.2 : 1 / 1.2)));
+      if (zoom) camera.zoom = Math.max(controls.minZoom, Math.min(controls.maxZoom, camera.zoom * (action.name === 'Zoom in' ? 1.2 : 1 / 1.2)));
       else if (rotate) camera.position.sub(controls.target).applyAxisAngle(new Vector3(0, 0, 1), action.name === 'Rotate left' ? Math.PI / 12 : -Math.PI / 12).add(controls.target);
+      else if(action.name.startsWith('Pitch')){
+        const polar=controls.getPolarAngle();
+        const next=Math.max(.000001,Math.min(Math.PI-.000001,polar+(action.name==='Pitch up'?-1:1)*Math.PI/12));
+        camera.position.sub(controls.target).applyAxisAngle(new Vector3(1,0,0).applyQuaternion(camera.quaternion),polar-next).add(controls.target);
+      }else{
+        const delta=new Vector3(action.name==='Pan left'?-size.width:action.name==='Pan right'?size.width:0,action.name==='Pan up'?size.height:action.name==='Pan down'?-size.height:0,0).multiplyScalar(.1/camera.zoom).applyQuaternion(camera.quaternion);
+        camera.position.add(delta);controls.target.add(delta);
+      }
     }
     consumedAction.current = { camera, sequence: action.sequence };
     // Enclose the current bounds even when a smaller model retains the old camera
@@ -47,28 +59,81 @@ function Scene({ result, action }: { result: ModelResult; action: { name: Camera
     camera.near = 0.1;
     camera.far = camera.position.distanceTo(controls.target) + controls.target.distanceTo(target) + radius + 1;
     camera.updateProjectionMatrix(); controls.update(); invalidate();
-  }, [action, result, camera, controls, size.width, size.height, invalidate]);
-  return <><ambientLight intensity={1.5} /><directionalLight position={[-300, -500, 800]} intensity={3} />
-    {result.parts.map(part => <mesh key={`${result.revision}-${part.id}`} position={part.translation}>
-      <bufferGeometry onUpdate={geometry => geometry.computeVertexNormals()}>
+  }, [action, result, camera, controls, size.width, size.height, invalidate,offset]);
+  const angle=(light??120)*Math.PI/180;
+  return <><ambientLight intensity={light===null?1.5:.8} /><directionalLight position={light===null?[-300,-500,800]:[800*Math.cos(angle),800*Math.sin(angle),450]} intensity={3} />
+    <Parts result={result} wire={wire} offset={offset}/>
+  </>;
+}
+function Parts({result,wire=false,offset=0}:{result:ModelResult;wire?:boolean;offset?:number}){
+  return <>{result.parts.map((part,i) => <group key={`${result.revision}-${part.id}`} position={[part.translation[0],part.translation[1],part.translation[2]+offset*(i%2)]}>
+      {(wire?[false,true]:[false]).map(edges=><mesh key={String(edges)}><bufferGeometry onUpdate={geometry => geometry.computeVertexNormals()}>
         <bufferAttribute attach="attributes-position" args={[part.mesh.positions, 3]} />
         <bufferAttribute attach="index" args={[part.mesh.indices, 1]} />
-      </bufferGeometry><meshStandardMaterial color="#b5bcc7" roughness={0.85} flatShading />
-    </mesh>)}
+      </bufferGeometry>{edges?<meshBasicMaterial color="#192636" wireframe/>:<meshStandardMaterial polygonOffset={wire} polygonOffsetFactor={1} polygonOffsetUnits={1} color={part.material?.colour??'#b5bcc7'} roughness={0.85} flatShading />}</mesh>)}
+    </group>)}
+  </>;
+}
+function Room({result}:{result:ModelResult}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [height,setHeight]=useState(1500),[open,setOpen]=useState(false);
+  const {min,max}=result.bounds,w=max[0]-min[0],h=max[1]-min[1];
+  const fits=height%10===0&&w<=3000&&height>=h/2&&height+h/2<=2400;
+  useEffect(()=>{
+    function leave(){dialog.current?.close();setOpen(false);}
+    window.addEventListener('popstate',leave);
+    return ()=>window.removeEventListener('popstate',leave);
+  },[]);
+  function enter(){history.pushState({...history.state,room:true},'');dialog.current?.showModal();setOpen(true);}
+  function exit(){if(dialog.current?.open){dialog.current.close();setOpen(false);history.back();}}
+  return <><button onClick={enter}>Room view</button>
+    <dialog className="support-dialog room-view" ref={dialog} aria-label="Room view" onCancel={e=>{e.preventDefault();exit();}}>
+      <div className="support-dialog-header"><h2>Room view</h2><button onClick={exit}>Exit</button><button onClick={()=>{exit();const drawer=document.querySelector<HTMLDetailsElement>('.settings-drawer');if(drawer){drawer.open=true;drawer.querySelector('summary')?.focus();}}}>Edit panel</button></div>
+      <p>Preview only · Wall 3000 × 2400 mm · Art {w.toFixed(1)} × {h.toFixed(1)} mm</p>
+      <label className="parameter-field">Centre above floor (mm)<input type="number" min={0} max={2400} step={10} defaultValue={1500} onChange={e=>setHeight(e.target.valueAsNumber)}/></label>
+      {!fits?<p role="alert">The art must fit on the wall. Set a height in 10 mm steps.</p>:open&&<div className="room-wall">
+        <Canvas orthographic frameloop="demand" camera={{position:[0,0,3000],far:5000}} fallback={fallback}>
+          <Wall result={result} height={height}/>
+        </Canvas>
+      </div>}
+    </dialog></>;
+}
+function Wall({result,height}:{result:ModelResult;height:number}){
+  const {camera,size,invalidate}=useThree();
+  useEffect(()=>{camera.zoom=Math.min(size.width/3000,size.height/2400);camera.updateProjectionMatrix();invalidate();},[camera,size,invalidate]);
+  const {min,max}=result.bounds;
+  return <><ambientLight intensity={1.5}/><directionalLight position={[-300,400,600]} intensity={3}/>
+    <mesh position={[0,0,-1]}><planeGeometry args={[3000,2400]}/><meshBasicMaterial color="#e3ded6"/></mesh>
+    <group position={[-(min[0]+max[0])/2,height-1200-(min[1]+max[1])/2,-min[2]]}><Parts result={result}/></group>
   </>;
 }
 export function WallArtPreview({ result }: { result: ModelResult | null }) {
   const [action, setAction] = useState({ name: 'Fit view' as CameraAction, sequence: 0 });
   const [contextLost, setContextLost] = useState(false);
+  const [wire,setWire]=useState(false),[presentation,setPresentation]=useState(false),[light,setLight]=useState(120);
+  const [exploded,setExploded]=useState(false),[distance,setDistance]=useState(20);
+  const run=(name:CameraAction)=>setAction(previous=>({name,sequence:previous.sequence+1}));
   if (!result) return <div className="empty-preview"><h2>Preparing your wall art</h2><p>Loading the CAD engine and checking each part.</p></div>;
   return <div className="model-preview">
     <div className="model-canvas" role="img" aria-label={`Wall art assembly, ${result.parts.length} separate parts. Millimeters.`}>
       {/* Keep the last on-demand frame when Chromium composites the overlapping drawer. */}
-      {contextLost ? fallback : <PreviewBoundary><Canvas orthographic frameloop="demand" dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }} fallback={fallback}
+      {contextLost ? <>{fallback}<button onClick={()=>setContextLost(false)}>Restore preview</button></> : <PreviewBoundary><Canvas orthographic frameloop="demand" dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }} fallback={fallback}
         onCreated={({ gl }) => { gl.domElement.addEventListener('webglcontextlost', () => setContextLost(true), { once: true }); }}>
-        <Scene result={result} action={action} />
+        <Scene result={result} action={action} wire={wire} light={presentation?light:null} offset={exploded?distance:0}/>
       </Canvas></PreviewBoundary>}
     </div>
-    <div className="camera-actions" aria-label="Preview camera">{cameraActions.map(name => <button type="button" key={name} onClick={() => setAction(previous => ({ name, sequence: previous.sequence + 1 }))}>{name}</button>)}</div>
+    <div className="camera-actions" aria-label="Preview camera">{cameraActions.slice(0,7).map(name => <button type="button" key={name} onClick={() => run(name)}>{name}</button>)}
+      <button popoverTarget="display-options">View tools</button>
+      <Room result={result}/>
+    </div>
+    <div className="support-dialog" popover="auto" id="display-options">
+      <div className="support-dialog-header"><h2>Preview only</h2><button popoverTarget="display-options">Close tools</button></div>
+      <div className="model-actions">{cameraActions.slice(7).map(name=><button key={name} onClick={()=>run(name)}>{name}</button>)}</div>
+      <p><label><input type="checkbox" checked={wire} onChange={()=>setWire(!wire)}/> Wireframe</label></p>
+      <p><label><input type="checkbox" checked={presentation} onChange={()=>setPresentation(!presentation)}/> Presentation light</label></p>
+      {presentation&&<label className="parameter-field">Light azimuth ({light}°)<input type="range" min={0} max={360} step={5} value={light} onChange={e=>setLight(e.target.valueAsNumber)}/></label>}
+      <p><label><input type="checkbox" checked={exploded} onChange={()=>setExploded(!exploded)}/> Exploded view</label></p>
+      {exploded&&<label className="parameter-field">Separate alternate parts ({distance} mm)<input type="range" min={0} max={100} step={5} value={distance} onChange={e=>setDistance(e.target.valueAsNumber)}/></label>}
+    </div>
   </div>;
 }

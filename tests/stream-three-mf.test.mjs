@@ -6,6 +6,15 @@ import { stream3MF } from './support/stream-three-mf.mjs';
 // Closed positive-volume tetrahedron with two separately placed instances.
 const mesh = { positions: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10]), indices: new Uint32Array([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]) };
 const parts = [{ id: 'first & <part>', translation: [-25, 41, 3], mesh }, { id: 'second', translation: [137, -46, 9], mesh }];
+test('WA-EDIT-AC-3: only occupied slots, equal colours keep separate material identities', async()=>{
+  const coloured=parts.map((p,i)=>({...p,material:{slot:i?2:7,label:'A & B',colour:'#112233'}}));
+  const chunks=[],sink={async write(bytes){chunks.push(bytes);}};
+  await stream3MF(coloured,sink);
+  const xml=strFromU8(unzipSync(Buffer.concat(chunks))['3D/3dmodel.model']);
+  assert.deepEqual([...xml.matchAll(/<base name="(.*?)" displaycolor="#112233"/g)].map(m=>m[1]),['2: A &amp; B','7: A &amp; B']);
+  assert.deepEqual([...xml.matchAll(/pid="3" pindex="(\d+)"/g)].map(m=>m[1]),['1','0']);
+  await assert.rejects(stream3MF([parts[0],coloured[1]],sink),/Missing 3MF material/);
+});
 test('streamed 3MF obeys sink backpressure and preserves local meshes and placements', async () => {
   const chunks = []; let writing = false;
   const result = await stream3MF(parts, { async write(bytes) {

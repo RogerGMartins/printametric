@@ -3,15 +3,16 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { unzipSync, strFromU8 } from 'fflate';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
-import { serializeVersionedDesign, parseVersionedDesign } from '../../src/tools/wall-art/model/design-file.ts';
+import { serializeVersionedDesign, parseSavedDesign as parseVersionedDesign } from '../../src/tools/wall-art/model/design-file.ts';
+import { defaultPalette } from '../../src/tools/wall-art/model/colour.ts';
 import { DEFAULT_PARAMETERS_V3 } from '../../src/tools/wall-art/model/parameters-v3.ts';
 import { DEFAULT_PARAMETERS_V4,newInfluence } from '../../src/tools/wall-art/model/parameters-v4.ts';
 import { DEFAULT_PARAMETERS_V2 } from '../../src/tools/wall-art/model/parameters-v2.ts';
 import { DEFAULT_PARAMETERS } from '../../src/tools/wall-art/model/parameters.ts';
-import type { DesignDefinition } from '../../src/tools/wall-art/model/definition.ts';
+import type { DesignDefinition, SavedDefinition } from '../../src/tools/wall-art/model/definition.ts';
 
 const small:Extract<DesignDefinition,{generatorVersion:3}>={modelSchemaVersion:3,generatorVersion:3,parameters:{...DEFAULT_PARAMETERS_V3,width:100,height:100,topRatio:.8}};
-async function load(page:Page,definition:DesignDefinition){
+async function load(page:Page,definition:SavedDefinition){
   await page.getByLabel('Load design JSON').setInputFiles({name:'design.json',mimeType:'application/json',buffer:Buffer.from(serializeVersionedDesign(definition))});
   await expect(page.getByRole('button',{name:'Save design JSON',exact:true})).toBeEnabled({timeout:120000});
 }
@@ -19,6 +20,37 @@ async function save(page:Page){
   const promise=page.waitForEvent('download');await page.getByRole('button',{name:'Save design JSON',exact:true}).click();
   return await readFile((await (await promise).path())!);
 }
+
+test('palette, weight and inspection keep accepted geometry',async({page},info)=>{
+  test.setTimeout(120000);
+  await page.goto('/');
+  const drawer=page.locator('.settings-drawer > summary');await drawer.click();
+  await load(page,{modelSchemaVersion:5,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,width:100,height:100},palette:defaultPalette()});
+  const workers=page.workers();
+  await page.getByText('Colours',{exact:true}).press('Enter');
+  for(let n=1;n<=8;n++){
+    await page.getByRole('combobox',{name:'Bands'}).selectOption(String(n));
+    await page.getByRole('button',{name:`Band ${n}`,exact:true}).click();
+  }
+  await page.getByRole('combobox',{name:'Assignment'}).selectOption('gradient');
+  await page.getByLabel('Hex colour').fill('#FFCC44');await page.getByLabel('Hex colour').press('Tab');
+  const bytes=await save(page);
+  expect(parseVersionedDesign(bytes)).toMatchObject({palette:{bandCount:8,colours:expect.arrayContaining(['#FFCC44'])}});
+  await page.getByText('Build plate and statistics').click();
+  await page.getByLabel('Density (g/cm³)').fill('');await expect(page.getByText(/Weight: unavailable/)).toBeVisible();
+  expect(page.workers()).toEqual(workers);
+  await drawer.click();
+  await page.getByText('View tools',{exact:true}).click();await page.getByLabel('Wireframe').check();await page.keyboard.press('Escape');
+  const room=page.getByRole('button',{name:'Room view'});await room.click();
+  await expect(page.getByRole('dialog')).toBeVisible();await page.screenshot({path:info.outputPath('room.png')});
+  await page.keyboard.press('Escape');await expect(room).toBeFocused();
+  await drawer.click();expect(await save(page)).toEqual(bytes);
+  for(const width of [320,390,768,1280,1920]){
+    await page.setViewportSize({width,height:width===768?420:800});
+    await expect(page.locator('body')).toHaveJSProperty('scrollWidth',width);
+    await page.screenshot({path:info.outputPath(`palette-${width}.png`)});
+  }
+});
 
 test('movement points support keyboard editing, limits and one action undo',async({page})=>{
   test.setTimeout(120000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
@@ -70,7 +102,7 @@ test('fresh generator 4 uses the approved starter and saves actual accepted para
   test.setTimeout(120000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
   await expect(page.getByLabel('Top size (%)',{exact:true})).toHaveValue('12');
   await expect(page.getByRole('button',{name:'Save design JSON',exact:true})).toBeEnabled({timeout:120000});
-  expect(parseVersionedDesign(await save(page))).toEqual({modelSchemaVersion:4,generatorVersion:4,parameters:DEFAULT_PARAMETERS_V4});
+  expect(parseVersionedDesign(await save(page))).toEqual({modelSchemaVersion:5,generatorVersion:4,parameters:DEFAULT_PARAMETERS_V4,palette:defaultPalette()});
   await expect(page.getByLabel('Model status')).toContainText('Accepted generator 4 · wave · 100 parts');
   await expect(page.locator('.model-canvas canvas')).toBeVisible();
 });
