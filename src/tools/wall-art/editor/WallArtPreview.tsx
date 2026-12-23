@@ -80,12 +80,16 @@ function Room({result}:{result:ModelResult}){
   const {min,max}=result.bounds,w=max[0]-min[0],h=max[1]-min[1];
   const fits=height%10===0&&w<=3000&&height>=h/2&&height+h/2<=2400;
   useEffect(()=>{
-    function leave(){dialog.current?.close();setOpen(false);}
-    window.addEventListener('popstate',leave);
-    return ()=>window.removeEventListener('popstate',leave);
+    function sync(){
+      const active=location.hash==='#design?mode=room';
+      if(active)dialog.current?.showModal();else dialog.current?.close();
+      setOpen(active);
+    }
+    sync();window.addEventListener('hashchange',sync);
+    return ()=>window.removeEventListener('hashchange',sync);
   },[]);
-  function enter(){history.pushState({...history.state,room:true},'');dialog.current?.showModal();setOpen(true);}
-  function exit(){if(dialog.current?.open){dialog.current.close();setOpen(false);history.back();}}
+  function enter(){history.pushState({...history.state,room:true},'','#design?mode=room');dialog.current?.showModal();setOpen(true);}
+  function exit(){if(dialog.current?.open){dialog.current.close();setOpen(false);if(history.state?.room)history.back();else history.replaceState(history.state,'','#design');}}
   return <><button onClick={enter}>Room view</button>
     <dialog className="support-dialog room-view" ref={dialog} aria-label="Room view" onCancel={e=>{e.preventDefault();exit();}}>
       <div className="support-dialog-header"><h2>Room view</h2><button onClick={exit}>Exit</button><button onClick={()=>{exit();const drawer=document.querySelector<HTMLDetailsElement>('.settings-drawer');if(drawer){drawer.open=true;drawer.querySelector('summary')?.focus();}}}>Edit panel</button></div>

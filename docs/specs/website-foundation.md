@@ -37,7 +37,7 @@ and `#assembly`, with `aria-current="page"` on the current link. Support direct
 entry, refresh, Back, Forward, and modified clicks. Active-view activation adds no
 history entry. Unknown/malformed hashes recover to Design with history replacement
 and `This view is not available. Showing Design.` Never echo the input. Clear the
-notice on the next valid navigation.
+notice on the next valid navigation. The [project routes](wall-art-projects.md#complete-fragment-sharing-and-route-proposal) also accept the exact Room and bounded share forms. Room uses a history entry so Back returns to the panel.
 
 Keep session preferences across view changes. Set the title to `<View> · Printametric`.
 Focus the view heading after link navigation or history traversal, never on initial

@@ -7,7 +7,13 @@ import type {WallArtEditor} from './useWallArt.ts';
 function seedExcept(old:number){return 1+(old+crypto.getRandomValues(new Uint16Array(1))[0]!%9998)%9999;}
 export function DesignControls({editor}:{editor:WallArtEditor}){
   const [selection,select]=useState(0);
-  const [density,setDensity]=useState(1.24);
+  const {printer}=editor.doc;
+  const [draftDensity,setDensity]=useState<number>();
+  const density=draftDensity??printer.density;
+  function preference(axis:keyof typeof printer,input:HTMLInputElement){
+    if(!editor.ready||!input.checkValidity()){input.value=String(printer[axis]);return;}
+    if(input.valueAsNumber!==printer[axis])editor.record({...editor.doc,printer:{...printer,[axis]:input.valueAsNumber}});
+  }
   const accepted=editor.snapshot.accepted;
   const result=accepted?.result;
   const volume=result?.parts.reduce((sum,part)=>sum+(part.meshVolume??part.volume),0)??0;
@@ -23,13 +29,13 @@ export function DesignControls({editor}:{editor:WallArtEditor}){
   }
   return <>
     <details className="layout-advanced"><summary>Build plate and statistics</summary>
-      <div className="parameter-grid">{['Width','Depth'].map(axis=><label key={axis} className="parameter-field">Plate {axis.toLowerCase()} (mm)<input type="number" min={1} defaultValue={256}/></label>)}</div>
-      <p>Session preferences only. Fit and plate counts are unavailable.</p>
+      <div className="parameter-grid">{(['width','depth'] as const).map(axis=><label key={axis} className="parameter-field">Plate {axis} (mm)<input key={printer[axis]} required type="number" min={1} step="any" defaultValue={printer[axis]} onBlur={e=>preference(axis,e.target)}/></label>)}</div>
+      <p>Project preferences. Fit and plate counts are unavailable.</p>
       {accepted?.definition.modelSchemaVersion===5&&result&&<>
         <h3>Last accepted model</h3>
         <p>{result.parts.length} parts · {new Set(result.parts.map(part=>part.material?.slot)).size} of {accepted.definition.palette.bandCount} colours used · {result.budget.triangles} triangles</p>
         <p>Nominal: {accepted.definition.parameters.width} × {accepted.definition.parameters.height} mm. Actual X × Y × Z: {result.bounds.max.map((v,i)=>(v-result.bounds.min[i]!).toFixed(2)).join(' × ')} mm.</p>
-        <label className="parameter-field">Density (g/cm³)<input type="number" min={0.5} max={3} step={0.01} defaultValue={1.24} onChange={e=>setDensity(e.target.validity.valid?e.target.valueAsNumber:NaN)}/></label>
+        <label className="parameter-field">Density (g/cm³)<input key={printer.density} required type="number" min={0.5} max={3} step="any" defaultValue={printer.density} onChange={e=>setDensity(e.target.validity.valid?e.target.valueAsNumber:NaN)} onBlur={e=>{setDensity(undefined);preference('density',e.target);}}/></label>
         <p>Decorative: {(volume/1000).toFixed(2)} cm³. Weight: {Number.isFinite(density)?`${(volume*density/1000).toFixed(2)} g`:'unavailable'}. No frame.</p>
         <p>Solid-material estimate; excludes infill changes, supports, brim, purge and waste.</p>
       </>}

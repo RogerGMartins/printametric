@@ -13,6 +13,9 @@ import { DesignClient,type DesignSnapshot,type LayoutDownload } from './design-c
 import { createLayoutHost } from './layout-host.ts';
 import { exportLayout } from './layout-export.ts';
 import { definitionDrafts,parseDefinitionDrafts } from './definition-drafts.ts';
+import {advance,empty} from '../projects/history.ts';
+import {useProjects} from '../projects/useProjects.ts';
+import {decode,designOf,encode,fresh,project,source,type Project} from '../projects/document.ts';
 
 const initial:Extract<DesignDefinition,{generatorVersion:4}>={modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4}};
 const factory:ColourDesign={...initial,modelSchemaVersion:5,palette:defaultPalette()};
@@ -20,14 +23,16 @@ type Baseline={name:string;design:ColourDesign};
 const defaults={name:'Factory',design:factory};
 type Transaction={design:ColourDesign;baseline:Baseline};
 export function useWallArt(){
-  const [baseline,setBaseline]=useState<Baseline>(defaults),[history,remember]=useState<Transaction|null>(null);
-  const transaction=useRef<{bytes:Uint8Array;baseline:Baseline;undo:Transaction|null}|null>(null);
+  const [doc,setDoc]=useState(()=>({...fresh(source(factory)),name:'Factory'}));
+  const [history,remember]=useState(empty);
+  const base=designOf(doc.baseline);
+  const baseline:Baseline=base.modelSchemaVersion===5?{name:doc.name,design:base}:defaults;
+  const transaction=useRef<{bytes:Uint8Array;accept:()=>void}|null>(null);
   const [fallback,setFallback]=useState<Baseline|null>(null);
   const [manifest,setManifest]=useState<{bytes:Uint8Array<ArrayBuffer>;name:string}|null>(null);
   const [snapshot,setSnapshot]=useState<DesignSnapshot>({accepted:null,status:'starting',error:null,exporting:null,progress:null,upgrade:null,acknowledgedKey:''});
   const [drafts,setDrafts]=useState(()=>definitionDrafts(initial)),[version,setVersion]=useState<1|2|3|4>(4);
   const [selection,select]=useState(0),[placing,place]=useState(false);
-  const [undo,setUndo]=useState<{definition:DesignDefinition;selection:number}|null>(null);
   const previous=useRef<DesignDefinition>(initial);
   useEffect(()=>{if(!placing)return;function escape(e:KeyboardEvent){if(e.key==='Escape')place(false);}
     window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[placing]);
@@ -41,9 +46,15 @@ export function useWallArt(){
   const saved=snapshot.accepted?.definition;
   const palette=saved?.modelSchemaVersion===5?saved.palette:null;
   function withPalette(d:DesignDefinition):SavedDefinition{return palette&&d.generatorVersion===4?{...d,modelSchemaVersion:5,palette}:d;}
-  function apply(saved:SavedDefinition){const definition=geometryDefinition(saved);previous.current=definition;setUndo(null);select(0);place(false);const next=definitionDrafts(definition);draftRef.current=next;versionRef.current=definition.generatorVersion;setDrafts(next);setVersion(definition.generatorVersion);setInputError(null);}
+  function apply(saved:SavedDefinition){const definition=geometryDefinition(saved);previous.current=definition;select(0);place(false);const next=definitionDrafts(definition);draftRef.current=next;versionRef.current=definition.generatorVersion;setDrafts(next);setVersion(definition.generatorVersion);setInputError(null);}
+  const current=useRef(doc);current.current=doc;
+  function record(next:Project,move:'edit'|'undo'|'redo'|'open'='edit'){
+    const prior=current.current;current.current=next;setDoc(next);
+    remember(h=>move==='open'?empty():advance(h,prior,move));
+  }
   function report(error:unknown){setInputError({message:error instanceof Error?error.message:'The design could not be loaded.',...(error instanceof DesignError&&error.field?{field:error.field}:{})});}
   useEffect(()=>{
+    let last:SavedDefinition|undefined;
     const controller=new DesignClient({...createLayoutHost(),createLegacy:()=>new Worker(new URL('../geometry/worker.ts',import.meta.url),{type:'module'}),exportLayout,
       download(data,format,revision,groups){
         setManifest(groups?{bytes:groups,name:`wall-art-r${revision}-groups.json`}:null);
@@ -55,10 +66,16 @@ export function useWallArt(){
         setSnapshot(state);
         if(pendingImport.current&&state.accepted?.originalBytes===pendingImport.current){
           const t=transaction.current?.bytes===pendingImport.current?transaction.current:null;
-          setBaseline(t?.baseline??defaults);remember(t?.undo??null);setFallback(null);transaction.current=null;
+          if(t)t.accept();else record(fresh(decode(pendingImport.current)),'open');
+          setFallback(null);transaction.current=null;
           apply(state.accepted.definition);pendingImport.current=null;
         }
-        else if(state.error)pendingImport.current=null;
+        else if(state.error){pendingImport.current=null;transaction.current=null;}
+        else if(state.accepted&&state.accepted.definition!==last){
+          const design=source(state.accepted.definition),p=current.current;
+          if(design!==p.design)record({...p,design,...(designOf(p.baseline).modelSchemaVersion!==state.accepted.definition.modelSchemaVersion?{baseline:design,name:'Upgrade',preset:null}:{})});
+        }
+        last=state.accepted?.definition;
       });
     client.current=controller;controller.start();
     return()=>{loadSequence.current++;controller.dispose();if(client.current===controller)client.current=null;
@@ -70,7 +87,7 @@ export function useWallArt(){
   function commit(){try{
     const definition=parseDefinitionDrafts(draftRef.current,versionRef.current);setInputError(null);
     if(definition.generatorVersion===4&&definitionDigest(definition)!==definitionDigest(previous.current)){
-      remember(null);setUndo({definition:previous.current,selection});previous.current=definition;
+      previous.current=definition;
       draftRef.current=definitionDrafts(definition);setDrafts(draftRef.current);
     }
     if(definitionDigest(definition)===snapshot.accepted?.result.digest&&snapshot.status==='ready'){client.current?.clearError();return;}
@@ -79,7 +96,10 @@ export function useWallArt(){
   async function load(file:File|undefined){if(!file)return;const sequence=++loadSequence.current;setLoadingFile(true);
     try{if(file.size>LIMITS.fileBytes)throw new DesignError('FILE_SIZE','Design files must be at most 1 MiB.');
       const bytes=new Uint8Array(await file.arrayBuffer());if(sequence!==loadSequence.current)return;
-      const definition=parseSavedDesign(bytes);pendingImport.current=bytes;client.current?.submit(definition,bytes);setInputError(null);
+      const definition=parseSavedDesign(bytes);
+      if(snapshot.accepted)await projects.flush();
+      if(sequence!==loadSequence.current)return;
+      pendingImport.current=bytes;client.current?.submit(definition,bytes);setInputError(null);
     }catch(error){if(sequence===loadSequence.current){pendingImport.current=null;report(error);}}
     finally{if(sequence===loadSequence.current)setLoadingFile(false);}}
   function revert(){loadSequence.current++;setLoadingFile(false);pendingImport.current=null;client.current?.cancelGeneration();apply(snapshot.accepted?.definition??initial);}
@@ -98,9 +118,19 @@ export function useWallArt(){
     catch(error){report(error);}}
   function upgrade(){if(saved&&saved.modelSchemaVersion!==5){try{client.current?.submit(proposeUpgradeV5(saved),null,true);}catch(error){report(error);}}}
   const points:readonly Influence[]=JSON.parse(drafts.points??'[]');
+  // Rapid gestures can supersede a candidate before it enters accepted history.
+  const priorGesture=useRef<{after:string;before:readonly Influence[];index:number;id:string}|null>(null);
   function replacePoints(next:readonly Influence[],index:number){
     if(!validDraft||version!==4)return;
+    priorGesture.current={after:JSON.stringify(next),before:points,index:selection,id:doc.projectId};
     change('points',JSON.stringify(next));commit();select(index);place(false);
+  }
+  function undoPending(){
+    const gesture=priorGesture.current;
+    if(!gesture||gesture.id!==doc.projectId||gesture.after!==drafts.points)return revert();
+    client.current?.cancelGeneration();
+    priorGesture.current=null;
+    change('points',JSON.stringify(gesture.before));commit();select(gesture.index);
   }
   function addPoint(source?:Partial<Influence>){
     if(validDraft?.generatorVersion!==4||points.length>=8)return;
@@ -108,25 +138,25 @@ export function useWallArt(){
     const id=`point-${n}`;
     replacePoints([...points,{...newInfluence(validDraft.parameters,id),...source,id}],points.length);setPlan(true);
   }
-  function restore(){if(undo){apply(undo.definition);select(undo.selection);commit();}}
-  function replace({design,baseline:next}:Transaction,undoable=true){
-    if(saved?.modelSchemaVersion!==5)return;
-    const prior=undoable?{design:saved,baseline}:null;
+  function stage(p:Project,move:'edit'|'undo'|'redo'|'open',done=()=>{}){
     try{
-      if(definitionDigest(design)===snapshot.accepted?.result.digest){
+      const target=project(p),design=designOf(target.design),bytes=encode(target.design);
+      const accept=()=>{record(target,move);done();};
+      if(move!=='open'&&saved?.modelSchemaVersion===5&&design.modelSchemaVersion===5&&definitionDigest(design)===snapshot.accepted?.result.digest){
+        const before=history;
         client.current?.recolour(design.palette);client.current?.clearError();apply(design);
-        setBaseline(next);remember(prior);setFallback(null);return;
+        remember(before);current.current=doc;accept();setFallback(null);return;
       }
-      const bytes=serializeVersionedDesign(design);
-      transaction.current={bytes,baseline:next,undo:prior};pendingImport.current=bytes;
+      transaction.current={bytes,accept};pendingImport.current=bytes;
       setInputError(null);client.current?.submit(design,bytes);
     }catch(error){report(error);}
   }
+  function replace({design,baseline:next}:Transaction){stage({...doc,design:source(design),baseline:source(next.design),name:next.name},'edit');}
   function preset(item:Baseline,original=false){
     if(saved?.modelSchemaVersion!==5)return;
     setFallback(original?null:item);
     try{const design=original?item.design:adaptPreset(item.design,saved.parameters);
-      replace({design,baseline:{name:item.name,design}},item!==defaults);
+      replace({design,baseline:{name:item.name,design}});
     }catch(error){report(error);}
   }
   const sections={Layout:['outline','layout','pitch','gap','seed','straightBoundary'],Shape:['baseThickness','minimumRelief','topRatio','concavity','plinthEnabled','planarTops','stepBlend'],Surface:['family','depth','density','rotation','phase','spiralArms','surfaceSeed'],Movement:['points'],Identification:['orientationMark','engravingDepth','numeralRatio']} as const;
@@ -140,14 +170,16 @@ export function useWallArt(){
   }
   function recolour(value:unknown){if(saved?.modelSchemaVersion===5)try{
     if(JSON.stringify(value)===JSON.stringify(saved.palette))return;
-    client.current?.recolour(value);remember({design:saved,baseline});setUndo(null);setInputError(null);
+    client.current?.recolour(value);setInputError(null);
   }catch(error){report(error);}}
   function confirmUpgrade(){const match=snapshot.upgrade?.correspondence.find(part=>part.sourceNumber===selectedPart);client.current?.confirmUpgrade();const accepted=client.current?.snapshot.accepted;if(accepted){apply(accepted.definition);if(match)setSelectedPart(match.targetNumber);}}
-  return {snapshot,drafts,version,inputError,loadingFile,dirty,ready,exportReady,validDraft,downloadHeld,change,commit,load,revert,save,releaseDownload,upgrade,confirmUpgrade,
-    palette,recolour,baseline,preset,newDesign:()=>preset(defaults,true),fallback:(inputError||snapshot.error)&&fallback?()=>preset(fallback,true):null,
-    resetSection,sections,undoEdit:history?()=>replace(history,false):null,
+  const projects=useProjects(doc,ready,stage,record);
+  return {projects,snapshot,drafts,version,inputError,loadingFile,dirty,ready,exportReady,validDraft,downloadHeld,change,commit,load,revert,save,releaseDownload,upgrade,confirmUpgrade,
+    palette,recolour,baseline,preset,newDesign:()=>projects.run(async()=>{await projects.flush();projects.activate({...fresh(source(factory)),name:'Factory'});}),fallback:(inputError||snapshot.error)&&fallback?()=>preset(fallback,true):null,
+    doc,stage,record,history,resetSection,sections,undoEdit:history.past.length?()=>stage(history.past.at(-1)!,'undo'):null,
+    redo:history.future.length?()=>stage(history.future.at(-1)!,'redo'):null,
     downloadGroups:manifest?()=>downloadBytes(manifest.bytes,manifest.name,'application/json'):null,
-    points,selection,select,placing,place,addPoint,replacePoints,undo:undo?restore:null,
+    points,selection,select,placing,place,addPoint,replacePoints,undo:dirty&&snapshot.accepted?undoPending:history.past.length?()=>stage(history.past.at(-1)!,'undo'):null,
     plan,setPlan,selectedPart,setSelectedPart,reviewMapOnly:()=>{const part=snapshot.accepted?.layout?.parts.find(item=>item.identification.status==='map-only');if(part){setSelectedPart(part.part.mapNumber);setPlan(true);requestAnimationFrame(()=>document.getElementById('lookup-number')?.focus());}},
     shortcut:(width:number,height:number)=>{change('width',String(width));change('height',String(height));commit();},
     acknowledge:()=>client.current?.acknowledge(),exportModel:(format:'step'|'stl'|'3mf')=>{if(exportReady)client.current?.export(format);},

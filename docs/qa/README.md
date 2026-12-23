@@ -9,3 +9,4 @@ Search by feature or topic. Read only the relevant section.
 - [wall-art-shape-surface](wall-art-shape-surface.md)
 - [wall-art-movement](wall-art-movement.md)
 - [wall-art-editor](wall-art-editor.md)
+- [wall-art-projects](wall-art-projects.md)

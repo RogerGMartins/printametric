@@ -1,6 +1,7 @@
 # Wall art 06 — projects, local recovery and portable sharing
 
-Status: **DRAFT for user review; no cloud-sync requirement.**
+Status: **Approved 2026-12-23; local only.**
+[Technical decisions and migration table](../plans/wall-art-projects.md) · [Tasks](../tasks/wall-art-projects.md)
 Depends on [05](wall-art-editor.md). Authority: [C1–C4](wall-art.md).
 Acceptance prefix: `WA-PROJECT`. Project envelope version 1 is independent of the
 model schema/generator pair. This phase does not change CAD semantics.
@@ -286,8 +287,8 @@ separate curated-gallery expansion. README:
 local-only limitations, backup and corruption recovery. Development: atomic-write,
 quota/concurrency, page lifecycle/Saved Undo, gallery, fragment and history fixtures. Foundation spec: route-extension
 and storage-sentinel expectations change deliberately; retain theme behavior.
-No LICENSE change; no server setup change. Blocking before implementation: approve
-storage mechanism/transaction semantics, route extension, limits and migration table.
+No LICENSE change; no server setup change. Revision 1 approves the transaction
+semantics, route extension, limits and migration table.
 
 ## Implementation steps and handoff
 
