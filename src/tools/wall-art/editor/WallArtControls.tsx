@@ -4,6 +4,7 @@ import { NUMERIC_NAMES_V2, NUMERIC_RULES_V2, OUTLINES, LAYOUTS, SIZE_SHORTCUTS }
 import type { WallArtEditor } from './useWallArt.ts';
 import { SurfaceShapeControls } from './SurfaceShapeControls.tsx';
 import { MovementControls } from './MovementControls.tsx';
+import { DesignControls } from './DesignControls.tsx';
 
 export function WallArtControls({ editor }: { editor: WallArtEditor }) {
   const { snapshot, drafts, inputError } = editor;
@@ -25,7 +26,7 @@ export function WallArtControls({ editor }: { editor: WallArtEditor }) {
   return <section className="settings-group wall-art-controls" aria-labelledby="wall-art-controls-title">
     <h2 id="wall-art-controls-title" tabIndex={-1}>{editor.version>=3?'Shape and surface':'Blade pattern'}</h2>
     <p>Generator {editor.version} · {editor.version===1?'Original blade geometry.':editor.version===2?'Clipped layouts with underside identification.':'Native shape and surface relief.'} Enter or leave a field to update.</p>
-    {editor.version!==4&&<div className="model-actions"><button type="button" disabled={!editor.ready} onClick={editor.upgrade}>Preview upgrade to generator 4</button><p>Your original design stays accepted until you confirm. Movement starts with no points.{editor.version<3?' Top taper now changes both axes.':''}{editor.version===1?' This direct upgrade adds no underside marks.':''}</p></div>}
+    {editor.palette?<DesignControls editor={editor}/>:snapshot.accepted&&<div className="model-actions"><button type="button" disabled={!editor.ready} onClick={editor.upgrade}>{editor.version===4?'Preview colour upgrade':'Preview upgrade to generator 4'}</button><p>Your original design stays accepted until you confirm. {editor.version===4?'Add the default palette.':'Movement starts with no points.'}{editor.version<3?' Top taper now changes both axes.':''}{editor.version===1?' This direct upgrade adds no underside marks.':''}</p></div>}
     {editor.version>=3&&<SurfaceShapeControls editor={editor}/>}
     {editor.version===4&&<MovementControls editor={editor}/>}
     {editor.version>=3&&<h3>Layout and identification</h3>}
@@ -51,6 +52,7 @@ export function WallArtControls({ editor }: { editor: WallArtEditor }) {
       {(['step', 'stl', '3mf'] as const).map(format => <button type="button" key={format} disabled={!editor.exportReady} onClick={() => editor.exportModel(format)}>Export {format.toUpperCase()}</button>)}
       {snapshot.exporting && <button type="button" onClick={editor.cancelExport}>Cancel export</button>}
     </div>
+    {editor.downloadGroups&&<button type="button" onClick={editor.downloadGroups}>Download STL colour groups</button>}
     {editor.downloadHeld&&<><p>The download uses a temporary browser file. After it finishes, release the file before another export.</p><button type="button" onClick={()=>void editor.releaseDownload()}>Release downloaded file</button></>}
     {snapshot.status === 'failed' && <><button type="button" onClick={editor.retry}>Retry generation</button>
       <p>CAD is unavailable. You can save valid parameters without a generated model.</p>

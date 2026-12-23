@@ -45,14 +45,17 @@ export function parseVersionedDesign(bytes: Uint8Array): DesignDefinition {
 }
 
 export function parseSavedDesign(bytes: Uint8Array): SavedDefinition {
-  const object = exactObject(decodeDesign(bytes), envelopeKeys);
+  const decoded=decodeDesign(bytes);
+  const colour=decoded && typeof decoded==='object' && 'modelSchemaVersion' in decoded && decoded.modelSchemaVersion===5;
+  if(colour&&(!('generatorVersion' in decoded)||decoded.generatorVersion!==4))throw new DesignError('VERSION','Colour designs require generator 4.');
+  const object = exactObject(decoded, colour?[...envelopeKeys,'palette']:envelopeKeys);
   if (object.format !== 'printametric-wall-art' || object.formatVersion !== 1) throw new DesignError('VERSION', 'Only wall-art format 1 is supported.');
-  if (object.modelSchemaVersion !== object.generatorVersion || ![1, 2, 3, 4].includes(object.generatorVersion as number))
-    throw new DesignError('VERSION', 'Choose an exact supported wall-art model/generator pair: 1/1, 2/2, 3/3 or 4/4.');
+  if (colour ? object.generatorVersion!==4 : object.modelSchemaVersion !== object.generatorVersion || ![1, 2, 3, 4].includes(object.generatorVersion as number))
+    throw new DesignError('VERSION', 'Choose an exact supported wall-art model/generator pair: 1/1, 2/2, 3/3, 4/4 or 5/4.');
   const keys = object.generatorVersion === 4 ? PARAMETER_NAMES_V4 : object.generatorVersion === 3 ? PARAMETER_NAMES_V3 : object.generatorVersion === 2 ? PARAMETER_NAMES_V2 : PARAMETER_NAMES;
   const parameters = exactObject(object.parameters, keys.filter(name => name !== 'seed'));
   return validateSavedDefinition({ modelSchemaVersion: object.modelSchemaVersion, generatorVersion: object.generatorVersion,
-    parameters: { ...parameters, seed: object.seed } });
+    parameters: { ...parameters, seed: object.seed }, ...(colour?{palette:object.palette}:{}) });
 }
 
 export function serializeVersionedDesign(value: SavedDefinition): Uint8Array<ArrayBuffer> {
@@ -65,7 +68,8 @@ export function serializeVersionedDesign(value: SavedDefinition): Uint8Array<Arr
   }
   const { seed, ...parameters } = definition.parameters;
   return new TextEncoder().encode(JSON.stringify({ format: 'printametric-wall-art', formatVersion: 1,
-    modelSchemaVersion: definition.modelSchemaVersion, generatorVersion: definition.generatorVersion, seed, parameters }, null, 2) + '\n');
+    modelSchemaVersion: definition.modelSchemaVersion, generatorVersion: definition.generatorVersion, seed, parameters,
+    ...(definition.modelSchemaVersion===5?{palette:definition.palette}:{}) }, null, 2) + '\n');
 }
 
 export function serializeDesign(value: Parameters): Uint8Array<ArrayBuffer> {

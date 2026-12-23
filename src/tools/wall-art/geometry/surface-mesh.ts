@@ -51,7 +51,7 @@ export function meshBoundarySurface(candidate: SurfaceMeshCandidate, progress: (
     catch (error) { failures.push(`${tolerance}: ${error instanceof Error ? error.message : String(error)}`); continue; }
     const volumeError = (Math.abs(checked.volume - nativeVolume) / nativeVolume + nativeVolumeRelativeError) / (1 - nativeVolumeRelativeError);
     if (volumeError <= .001) return { mesh, collapsedTriangles, tolerance, volumeError, nativeVolume, nativeVolumeRelativeError, bounds: checked.bounds,
-      maximumVertexAdjustmentMm: raw.maximumVertexAdjustmentMm ?? 0 };
+      meshVolume: checked.volume, maximumVertexAdjustmentMm: raw.maximumVertexAdjustmentMm ?? 0 };
     failures.push(`${tolerance}: mesh/native volume difference ${volumeError}`);
   }
   throw Error(`Boundary mesh qualification failed: ${failures.join('; ')}`);

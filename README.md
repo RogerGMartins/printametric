@@ -1,6 +1,8 @@
 # Printametric
 
 A self-hostable website with browser-based parametric 3D model tools.
+
+Wall art includes [colour bands, presets and room preview](docs/specs/wall-art-editor.md). See [verification limits](docs/qa/wall-art-editor.md).
 The wall-art tool creates modular panels with seven surface families, four outlines
 and five cell layouts.
 

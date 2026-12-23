@@ -113,6 +113,8 @@ legend { font-size: 12px; color: var(--secondary); margin-bottom: 8px; }
 .model-canvas { position: absolute; inset: 0; }
 .camera-actions { position: absolute; right: 24px; top: 0; max-width: min(440px,calc(100% - 48px)); display: flex; justify-content: end; flex-wrap: wrap; gap: 6px; }
 .camera-actions button { font-size: 12px; }
+.camera-actions .room-view { width: min(1100px,100% - 24px); }
+.room-wall { width: min(100%,75dvh); aspect-ratio: 5/4; margin: 12px auto; }
 .workspace:has(.model-preview) .workspace-notices { max-width: min(420px,calc(100% - 48px)); }
 .notice[aria-label="Model status"] { padding: 8px 12px; }
 .notice[aria-label="Model status"] p:first-child { margin-top: 0; }

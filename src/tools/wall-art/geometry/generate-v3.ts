@@ -26,6 +26,7 @@ export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour,
   const v4 = source.id.startsWith('wa-g4-') ? validateParametersV4(input) : undefined;
   let p = v4 ? surfaceParameters(v4) : validateParametersV3(input);
   let movement: Movement | undefined;
+  let sample: number | undefined;
   if ((!v4 && !source.id.startsWith('wa-g3-')) || !Number.isSafeInteger(source.mapNumber) || source.mapNumber < 1 || source.mapNumber > 4000)
     throw new DesignError('IDENTITY', 'Surface generation requires a numbered native contour.');
   partTopologyKey(source);
@@ -58,8 +59,9 @@ export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour,
         if (!(face instanceof Face)) throw new DesignError('CONTOUR', 'Expected a native footprint face.');
         anchor = selectNativeAnchor(kernel, face, source.centroid);
       } finally { face.delete(); }
-      const mean = p.depth === 0 ? { mean: 0, error: 0 } : nativeFootprintMoments(kernel, source, p,
+      const mean = p.depth === 0 && !v4 ? { mean: 0, error: 0 } : nativeFootprintMoments(kernel, source, p,
         { anchor: anchor.point, spiralCenter: GENERATOR_3_SPIRAL_CENTER, tolerance: .0001 / Math.max(p.depth, 1), charge });
+      sample = mean.mean;
       const fitted = p.depth !== 0 && p.planarTops && p.stepBlend !== 1 ? nativeFootprintMoments(kernel, source, p,
         { anchor: anchor.point, ratio: p.topRatio, plane: true, spiralCenter: GENERATOR_3_SPIRAL_CENTER, charge }) : undefined;
       const coefficients = fitted?.fitted?.coefficients ?? [mean.mean, 0, 0], blend = p.stepBlend;
@@ -75,11 +77,13 @@ export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour,
       }), translation: [...anchor.point, 0], physicalHeightErrorMm: p.depth * (blend * mean.error + (1 - blend) * (fitted?.fitted?.error ?? mean.error)) };
     } else {
       const curved = field;
-      bare = buildBoundarySurface(kernel, p, { footprint: source, spiralCenter: GENERATOR_3_SPIRAL_CENTER, charge,
+      const boundary = buildBoundarySurface(kernel, p, { footprint: source, spiralCenter: GENERATOR_3_SPIRAL_CENTER, charge,
         ...(curved ? {ring:curved.ring,resolveReach(height: number) {
           movement = curved.resolve(height);
           return movement.displacement;
         }} : {}) });
+      bare = boundary;
+      sample = boundary.surfaceMean;
     }
     final = identifyFootprintCandidate(kernel, p, source, bare, templates);
     surfaceErrorLedger(kernel, final, p.topRatio);
@@ -91,8 +95,10 @@ export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour,
       assemblyBounds = { min: [min[0] + translation[0], min[1] + translation[1], min[2]],
         max: [max[0] + translation[0], max[1] + translation[1], max[2]] };
     } finally { box.delete(); }
+    if(v4 && sample===undefined) sample=nativeFootprintMoments(kernel,source,p,{anchor:source.centroid,spiralCenter:GENERATOR_3_SPIRAL_CENTER,charge}).mean;
     const result: CanonicalPartV2 = { solid: final.solid, identification: final.identification, assemblyBounds, clearanceHull: null,
-      part: { id: source.id, mapNumber: source.mapNumber, translation, bounds: checked.bounds, volume: checked.nativeVolume, mesh: checked.mesh } };
+      part: { id: source.id, mapNumber: source.mapNumber, translation, bounds: checked.bounds, volume: checked.nativeVolume, mesh: checked.mesh,
+        ...(v4 ? {meshVolume:checked.meshVolume,surfaceMean:Math.max(0,Math.min(1,sample!+(field?.ring??0)))} : {}) } };
     final = undefined; return movement ? {...result,movement} : result;
   } catch(error) {
     const message=error instanceof Error?error.message:'Native surface construction failed.';

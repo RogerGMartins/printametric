@@ -13,9 +13,20 @@ export type DesignDefinition = { modelSchemaVersion: 1; generatorVersion: 1; par
   | { modelSchemaVersion: 2; generatorVersion: 2; parameters: ParametersV2 }
   | { modelSchemaVersion: 3; generatorVersion: 3; parameters: ParametersV3 }
   | { modelSchemaVersion: 4; generatorVersion: 4; parameters: ParametersV4 };
-export type SavedDefinition = DesignDefinition;
+import { validatePalette, type Palette } from './colour.ts';
+export type ColourDesign = {modelSchemaVersion:5; generatorVersion:4; parameters:ParametersV4; palette:Palette};
+export type SavedDefinition = DesignDefinition | ColourDesign;
 
 export function validateSavedDefinition(value: unknown): SavedDefinition {
+  if(value && typeof value==='object' && Object.getOwnPropertyDescriptor(value,'modelSchemaVersion')?.value===5){
+    const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette']);
+    if(d.generatorVersion!==4) throw new DesignError('VERSION','Schema 5 requires generator 4.');
+    return {modelSchemaVersion:5,generatorVersion:4,parameters:validateParametersV4(d.parameters),palette:validatePalette(d.palette)};
+  }
+  return validateDesignDefinition(value);
+}
+
+export function validateDesignDefinition(value: unknown): DesignDefinition {
   const d = exactObject(value, ['modelSchemaVersion', 'generatorVersion', 'parameters']);
   if (d.modelSchemaVersion === 1 && d.generatorVersion === 1) return { modelSchemaVersion: 1, generatorVersion: 1, parameters: validateParameters(d.parameters) };
   if (d.modelSchemaVersion === 2 && d.generatorVersion === 2) return { modelSchemaVersion: 2, generatorVersion: 2, parameters: validateParametersV2(d.parameters) };
@@ -27,7 +38,9 @@ export function validateSavedDefinition(value: unknown): SavedDefinition {
   throw new DesignError('VERSION', 'Only wall-art model/generator pairs 1/1, 2/2, 3/3 and 4/4 are supported.');
 }
 
-export const validateDesignDefinition = validateSavedDefinition;
+export function geometryDefinition(d:SavedDefinition):DesignDefinition {
+  return d.modelSchemaVersion===5?{modelSchemaVersion:4,generatorVersion:4,parameters:d.parameters}:d;
+}
 
 export function definitionDigest(definition: SavedDefinition): string {
   const d = validateSavedDefinition(definition);

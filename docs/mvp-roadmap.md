@@ -93,7 +93,7 @@ experience; correctness checks remain part of this implementation.
 
 ## 4. Interactive editor
 
-Planned spec: `docs/specs/wall-art-editor.md`
+[Phase 05 editor](specs/wall-art-editor.md) is in [qualification](qa/wall-art-editor.md).
 
 Core provides numeric controls, camera inspection, worker recovery and explicit
 local save/load/export. This is partial editor delivery; catalogue, automatic

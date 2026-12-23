@@ -1,5 +1,7 @@
 # architecture
 
+Schema 5 keeps palette metadata outside generator 4. `DesignClient` assigns material slots to accepted parts and shares the mesh buffers with preview and export. See the [editor plan](plans/wall-art-editor.md).
+
 - [Stack, module boundaries and data flow](engineering/module-boundaries.md)
 - [Application shell](engineering/application-shell.md)
 - [Generator 2](engineering/layouts.md)

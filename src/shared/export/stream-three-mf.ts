@@ -12,10 +12,29 @@ const relationships = '<?xml version="1.0"?><Relationships xmlns="http://schemas
 
 function* modelXML(parts: readonly Part[]) {
   yield '<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>';
+  const groups=new Map<number,NonNullable<Part['material']>>();
+  for(const {material:m} of parts) if(m){
+    const prior=groups.get(m.slot);
+    if(!Number.isInteger(m.slot)||m.slot<1||m.slot>8||!/^#[A-F0-9]{6}$/.test(m.colour)||
+      typeof m.label!=='string'||!m.label.trim()||m.label.length>80||/[\p{Cc}\p{Cs}\uFFFE\uFFFF]/u.test(m.label)||
+      prior&&(prior.colour!==m.colour||prior.label!==m.label)) throw Error('Invalid 3MF material');
+    groups.set(m.slot,m);
+  }
+  const slots=[...groups.keys()].sort((a,b)=>a-b);
+  if(slots.length){
+    if(parts.some(p=>!p.material)) throw Error('Missing 3MF material');
+    yield `<basematerials id="${parts.length+1}">`;
+    for(const slot of slots){
+      const m=groups.get(slot)!;
+      yield `<base name="${slot}: ${escape(m.label)}" displaycolor="${m.colour}"/>`;
+    }
+    yield '</basematerials>';
+  }
   for (const [index, part] of parts.entries()) {
     // Slicers can use object names directly as filenames. Keep the full stable
     // identity in partnumber, and use a portable numbered display/file name.
-    yield `<object id="${index + 1}" type="model" name="Part-${index + 1}" partnumber="${escape(part.id)}"><mesh><vertices>`;
+    const property=part.material?` pid="${parts.length+1}" pindex="${slots.indexOf(part.material.slot)}"`:'';
+    yield `<object id="${index + 1}" type="model" name="Part-${index + 1}" partnumber="${escape(part.id)}"${property}><mesh><vertices>`;
     const { positions: p, indices: ix } = part.mesh;
     for (let i = 0; i < p.length; i += 3) yield `<vertex x="${p[i]}" y="${p[i + 1]}" z="${p[i + 2]}"/>`;
     yield '</vertices><triangles>';
