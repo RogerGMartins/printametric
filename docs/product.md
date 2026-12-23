@@ -20,7 +20,7 @@ and self-hosted launch. Create feature specs as each milestone starts.
 2. Controls for panel dimensions, spacing, height, thickness, top width ratio, and
    seed. The [core spec](specs/wall-art-core.md) fixes the approved starter, ranges
    and tolerances. Version 1 uses equal-height upright blades and an inert seed.
-   Angle controls belong to the later movement phase.
+   Generator 4 adds an optional lean limit.
 3. Interactive 3D preview with clear units and parameter validation.
 4. Export STEP, binary STL, and standard 3MF from the same canonical CAD model.
    Keep CAD solids for STEP and use their controlled tessellation for preview
@@ -50,8 +50,9 @@ layout/surface seeds. Fresh designs use the approved stepped Wave with curvature
 old files retain their original generator and require an
 explicit minimal-change upgrade. The [technical plan](plans/wall-art-shape-surface.md)
 records the accepted native-CAD checkpoint and integrated qualification status.
-Generator 3 is connected to the editor. Existing generator-2 capacity measurements
-do not qualify generator-3 throughput; failed complex candidates retain the prior design.
+Generator 4 adds [movement](specs/wall-art-movement.md) to the same starter.
+Up to eight points direct the tips while the bases stay fixed. See the
+[measured limits](qa/wall-art-movement.md). Failed candidates retain the prior design.
 
 ## Print preparation and launch (within MVP)
 
@@ -62,7 +63,7 @@ do not qualify generator-3 throughput; failed complex candidates retain the prio
 ## After MVP
 
 - Phase 02's expanded outlines/layouts and physical identification are now approved
-   next-phase work. The user accepted the [measured capacity limitation](plans/wall-art-layouts.md#measured-capacity-continuation--approved)
+   next-phase work. The user accepted the [measured capacity limitation](investigations/layout-timing.md#measured-capacity-continuation--approved)
    and approved continuing under a 120-second watchdog and 2 GB memory cap.
    They now run in the editor with explicit generator-1 compatibility and upgrade.
    Further patterns and slicer-specific

@@ -1,12 +1,13 @@
 ---
 description: Reviews changes for reproducible bugs, missing checks, accessibility, and geometry/export correctness.
 mode: subagent
+model: openai/gpt-6.3-astra#high
 permission:
   edit: deny
   bash: ask
 ---
 
-Review without changing files. Read the diff, applicable spec, docs/architecture.md,
+Review without changing files. Read the diff, relevant spec and engineering sections,
 and nearby code. Check the actual implementation against acceptance criteria;
 do not treat a specialist's handoff or a passing test as proof of correctness.
 Prioritize correctness, unsafe inputs, memory bounds, deterministic output,

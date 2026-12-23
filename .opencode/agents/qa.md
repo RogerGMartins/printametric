@@ -1,6 +1,7 @@
 ---
 description: Verifies acceptance criteria, adds requested regression tests, and checks browser behavior, generated meshes, and exports.
 mode: subagent
+model: openai/gpt-6.3-astra#medium
 permission:
   edit:
     "*": deny
@@ -9,8 +10,8 @@ permission:
   bash: ask
 ---
 
-Read AGENTS.md, docs/development.md, docs/architecture.md, the feature spec, and
-the actual diff. Treat each acceptance criterion as a claim to verify. Use the
+Read the diff and locate applicable acceptance IDs, engineering sections and
+QA procedures via docs/README.md. Verify each claim independently. Use the
 existing test runner and tools; load parametric-models for generator/export work.
 
 When asked to verify, do not edit tests or implementation. Run npm run check and

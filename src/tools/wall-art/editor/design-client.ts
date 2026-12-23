@@ -3,7 +3,7 @@
 import type { ExportFormat,ModelResult } from '../../../shared/geometry/types.ts';
 import { DesignError, LIMITS } from '../model/budget.ts';
 import { definitionDigest,validateDesignDefinition,type DesignDefinition } from '../model/definition.ts';
-import { DEFAULT_PARAMETERS_V3 } from '../model/parameters-v3.ts';
+import { DEFAULT_PARAMETERS_V4 } from '../model/parameters-v4.ts';
 import { upgradePartCorrespondence } from '../model/part-identity.ts';
 import { generateLayout,type LayoutHost,type LayoutProgress } from '../geometry/layout-coordinator.ts';
 import type { LayoutSnapshot } from '../geometry/batch-protocol.ts';
@@ -14,7 +14,7 @@ import type { exportLayout } from './layout-export.ts';
 export interface AcceptedDefinition {
   definition:DesignDefinition;result:ModelResult;originalBytes:Uint8Array|null;layout:LayoutSnapshot|null;
 }
-export type UpgradePreview=LayoutSnapshot & {definition:Extract<DesignDefinition,{generatorVersion:3}>;source:AcceptedDefinition;
+export type UpgradePreview=LayoutSnapshot & {definition:Extract<DesignDefinition,{generatorVersion:3|4}>;source:AcceptedDefinition;
   correspondence:ReturnType<typeof upgradePartCorrespondence>};
 export interface DesignSnapshot {
   accepted:AcceptedDefinition|null;status:'starting'|'generating'|'ready'|'recovering'|'failed';
@@ -43,12 +43,12 @@ export class DesignClient {
   private readonly changed:(snapshot:DesignSnapshot)=>void;
   constructor(host:DesignClientHost,changed:(snapshot:DesignSnapshot)=>void){this.host=host;this.changed=changed;}
   private publish(patch:Partial<DesignSnapshot>){if(this.disposed)return;this.snapshot={...this.snapshot,...patch};this.changed(this.snapshot);}
-  start(){this.submit({modelSchemaVersion:3,generatorVersion:3,parameters:{...DEFAULT_PARAMETERS_V3}});}
+  start(){this.submit({modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4}});}
   submit(value:unknown,originalBytes:Uint8Array|null=null,upgrade=false){
     const definition=validateDesignDefinition(value);
     const source=this.snapshot.accepted;
-    if(upgrade&&(!source||source.definition.generatorVersion===3||definition.generatorVersion!==3))
-      throw new DesignError('VERSION','Only an accepted generator-1 or generator-2 design can preview a generator-3 upgrade.');
+    if(upgrade&&(!source||source.definition.generatorVersion>=definition.generatorVersion||definition.generatorVersion<3))
+      throw new DesignError('VERSION','Choose a newer surface generator.');
     const candidate={definition,originalBytes,upgrade,...(upgrade&&source?{source}:{})};
     if(this.disposed)return;
     if(this.pending&&definitionDigest(this.pending.definition)===definitionDigest(definition)&&this.pending.originalBytes===originalBytes&&this.pending.upgrade===upgrade)return;
@@ -103,9 +103,9 @@ export class DesignClient {
       if(this.disposed||sequence!==this.sequence)return;
       this.generation=null;this.pending=null;
       if(candidate.upgrade){
-        if(candidate.definition.generatorVersion!==3||!candidate.source||candidate.source!==this.snapshot.accepted)throw new DesignError('REVISION','Upgrade source changed.');
+        if(candidate.definition.generatorVersion!==3&&candidate.definition.generatorVersion!==4||!candidate.source||candidate.source!==this.snapshot.accepted)throw new DesignError('REVISION','Upgrade source changed.');
         const sourceParts=candidate.source.layout?candidate.source.layout.bases:candidate.source.result.parts;
-        const correspondence=upgradePartCorrespondence(sourceParts,layout.bases);
+        const correspondence=upgradePartCorrespondence(sourceParts,layout.bases,candidate.definition.generatorVersion);
         this.publish({upgrade:{...layout,definition:candidate.definition,source:candidate.source,correspondence},status:'ready',progress:null});
       }
       else this.accept(candidate,layout.result,layout);
@@ -145,7 +145,7 @@ export class DesignClient {
     }
     this.publish({error:null});
   }
-  retry(){const definition=this.snapshot.accepted?.definition??{modelSchemaVersion:3 as const,generatorVersion:3 as const,parameters:{...DEFAULT_PARAMETERS_V3}};
+  retry(){const definition=this.snapshot.accepted?.definition??{modelSchemaVersion:4 as const,generatorVersion:4 as const,parameters:{...DEFAULT_PARAMETERS_V4}};
     if(definition.generatorVersion===1){this.legacy?.dispose();this.legacy=null;}
     this.submit(definition,this.snapshot.accepted?.originalBytes??null);}
   export(format:ExportFormat){

@@ -11,7 +11,7 @@ restores OS following; only the theme preference persists across reloads.
 Design now has validated CAD generation, an interactive preview, local JSON
 save/load, and selected STEP/STL/3MF exports. Print layout and Assembly remain
 unavailable. Help/About include keyboard support, the exact license and CAD notices.
-See the [shape/surface implementation plan](docs/plans/wall-art-shape-surface.md) for verification.
+See the [shape/surface QA record](docs/qa/wall-art-shape-surface.md) for verification.
 
 Open **Workspace settings** to edit Surface, Shape, Layout and identification. Enter or leave a field
 to apply valid values. Revert discards drafts; invalid inputs retain the last valid
@@ -19,7 +19,7 @@ model. Save design JSON before reloading: designs are not saved automatically.
 Exports contain separate parts in assembly positions, in millimeters, rather than
 packed build plates.
 
-New designs use generator 3: a 500 × 500 mm stepped Wave with 100 parts,
+New designs use generator 4: a 500 × 500 mm stepped Wave with 100 parts,
 20 mm minimum relief, 30 mm amplitude, density 2, 12% top size, side curvature 2.2
 and a 10 mm per-part plinth. Curvature is dimensionless: 1 gives straight sides;
 4 gives stronger inward curvature. The summary reports actual generated bounds.
@@ -43,8 +43,16 @@ Valid bare parts with insufficient engraving floor also keep a **Map-only ID**;
 both physical marks are omitted. Review map-only parts opens their contour lookup.
 Invalid bare material rejects the candidate and keeps the previous model.
 
-Existing generator-1 and generator-2 JSON reproduce their original geometry and
-bytes. Upgrade directly to generator 3: preview, then confirm or cancel. It keeps
+Open **Movement** to add up to eight Swirl, Magnet or Flow points. Start with
+**Add point**, then drag the center in **Numbered plan** or enter coordinates in
+millimeters. For Swirl and Magnet, drag the inner ring for radius and the outer
+ring for fade. Escape cancels a drag. **Undo movement** restores the prior edit.
+The lean limit measures the tip direction from vertical. It reduces lateral travel
+without reducing height. Check overhangs and supports in your slicer.
+
+Existing generator-1 through generator-3 JSON retain their original geometry and
+bytes. Upgrade directly to generator 4: preview, then confirm or cancel. Generator 3
+keeps its surface and starts with no points. An upgrade from 1 or 2 keeps
 the layout, top ratio, layout seed and heights, starts with zero surface amplitude
 and straight sides, and changes taper to both axes. Generator-1 upgrades add no
 underside marks. Failed loads,
@@ -61,9 +69,9 @@ finishes, select **Release downloaded file** before exporting again. Temporary
 files are not saved projects; a later explicit export cleans abandoned files.
 
 The standalone UI studies and comparison page are retired. Open `/` on the dev or
-preview server below. See the [Gridline implementation checkpoint](docs/plans/gridline-application.md)
+preview server below. See the [Gridline implementation checkpoint](docs/qa/gridline-application.md)
 for current verification and remaining screen-reader/physical-device gaps. Earlier
-[T6 evidence](docs/plans/website-foundation.md#t6-checkpoint--2026-10-31) describes the previous UI.
+[T6 evidence](docs/qa/website-foundation.md#t6-checkpoint--2026-10-31) describes the previous UI.
 
 ## Develop
 
@@ -89,7 +97,7 @@ npm run preview
 Preview normally uses `http://localhost:4173` and is for local verification,
 not production hosting. `npm run build` typechecks the app and creates `dist/`.
 Use `npm run typecheck:app` for browser types or `npm run typecheck` for Node/tooling
-types. See [development notes](docs/development.md#application-checks-and-debugging).
+types. See [development notes](docs/guides/debugging.md#application-checks-and-debugging).
 Browser installation is needed after `npm ci` on a new machine or a Playwright
 upgrade. The shared check runs Node regressions and Chromium journeys against
 served production output and the development build.
@@ -129,7 +137,7 @@ Commands are workflow entry points; agents are the roles executing them.
 and planning. `/spec`, `/design`, `/verify`, and `/review` invoke their specialists.
 Specialists can be addressed directly without creating a command for each role.
 
-Review the technical plan in `docs/plans/<feature>.md` after `/plan-implementation`.
+Review the [technical plan](docs/plans/README.md) and [tasks](docs/tasks/README.md) after `/plan-implementation`.
 Request changes or approve it and run `/implement`. Planning does not start coding.
 
 ## Project documents
@@ -138,6 +146,7 @@ Request changes or approve it and run `/implement`. Planning does not start codi
 - [Editor capabilities and design findings](docs/editor-capability-findings.md)
 - [Product direction](docs/product.md)
 - [Application stack and architecture](docs/architecture.md)
+- [Documentation by task](docs/README.md)
 - [Development workflow and tooling](docs/development.md)
 - [Contributing](CONTRIBUTING.md)
 
@@ -160,7 +169,7 @@ Dependabot checks npm dependencies and GitHub Actions weekly.
 
 For ChatGPT-connected PR reviews, use the official Codex GitHub integration.
 Repository review guidance is in `AGENTS.md`; account connection and automatic
-reviews must be enabled in Codex. See [setup instructions](docs/development.md#codex-pull-request-reviews).
+reviews must be enabled in Codex. See [setup instructions](docs/guides/delivery.md#codex-pull-request-reviews).
 
 The application is intended for owner-managed hosting with portable build
 artifacts. Hosting, a domain, and deployment automation will be chosen when the

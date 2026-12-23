@@ -6,7 +6,7 @@ import { DesignError } from './budget.ts';
 
 export function proposeUpgradeV3(input: unknown): Extract<DesignDefinition, { generatorVersion: 3 }> {
   const source = validateDesignDefinition(input);
-  if (source.generatorVersion === 3) throw new DesignError('VERSION', 'This design already uses generator 3.');
+  if (source.generatorVersion === 3 || source.generatorVersion === 4) throw new DesignError('VERSION', 'This design already uses generator 3 or later.');
   const { reliefHeight, ...parameters } = source.generatorVersion === 1
     ? proposeUpgrade(source.parameters).parameters : source.parameters;
   const candidate = { ...DEFAULT_PARAMETERS_V3, ...parameters, minimumRelief: reliefHeight,

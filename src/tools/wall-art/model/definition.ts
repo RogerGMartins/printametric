@@ -7,12 +7,15 @@ import { validateParameters } from './validation.ts';
 import { validateParametersV2 } from './validation-v2.ts';
 import { DesignError } from './budget.ts';
 import { exactObject } from './validation.ts';
+import { validateParametersV4, type ParametersV4 } from './parameters-v4.ts';
 
 export type DesignDefinition = { modelSchemaVersion: 1; generatorVersion: 1; parameters: Parameters }
   | { modelSchemaVersion: 2; generatorVersion: 2; parameters: ParametersV2 }
-  | { modelSchemaVersion: 3; generatorVersion: 3; parameters: ParametersV3 };
+  | { modelSchemaVersion: 3; generatorVersion: 3; parameters: ParametersV3 }
+  | { modelSchemaVersion: 4; generatorVersion: 4; parameters: ParametersV4 };
+export type SavedDefinition = DesignDefinition;
 
-export function validateDesignDefinition(value: unknown): DesignDefinition {
+export function validateSavedDefinition(value: unknown): SavedDefinition {
   const d = exactObject(value, ['modelSchemaVersion', 'generatorVersion', 'parameters']);
   if (d.modelSchemaVersion === 1 && d.generatorVersion === 1) return { modelSchemaVersion: 1, generatorVersion: 1, parameters: validateParameters(d.parameters) };
   if (d.modelSchemaVersion === 2 && d.generatorVersion === 2) return { modelSchemaVersion: 2, generatorVersion: 2, parameters: validateParametersV2(d.parameters) };
@@ -20,11 +23,15 @@ export function validateDesignDefinition(value: unknown): DesignDefinition {
     const parameters = validateParametersV3(d.parameters);
     return { modelSchemaVersion: 3, generatorVersion: 3, parameters };
   }
-  throw new DesignError('VERSION', 'Only wall-art model/generator pairs 1/1, 2/2 and 3/3 are supported.');
+  if (d.modelSchemaVersion === 4 && d.generatorVersion === 4) return { modelSchemaVersion: 4, generatorVersion: 4, parameters: validateParametersV4(d.parameters) };
+  throw new DesignError('VERSION', 'Only wall-art model/generator pairs 1/1, 2/2, 3/3 and 4/4 are supported.');
 }
 
-export function definitionDigest(definition: DesignDefinition): string {
-  const d = validateDesignDefinition(definition);
+export const validateDesignDefinition = validateSavedDefinition;
+
+export function definitionDigest(definition: SavedDefinition): string {
+  const d = validateSavedDefinition(definition);
+  if (d.generatorVersion === 4) return `wa-4-4:${JSON.stringify(d.parameters)}`;
   if (d.generatorVersion === 1) return parameterDigest(d.parameters);
   if (d.generatorVersion === 2) return `wa-2-2:${PARAMETER_NAMES_V2.map(name => d.parameters[name]).join(',')}`;
   return `wa-3-3:${PARAMETER_NAMES_V3.map(name => d.parameters[name]).join(',')}`;

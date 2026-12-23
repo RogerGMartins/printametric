@@ -5,7 +5,7 @@ description: Use when preparing a feature handoff, investigating GitHub CI failu
 
 # Delivery workflow
 
-Read docs/development.md and the feature acceptance criteria. Run npm run check
+Read docs/guides/delivery.md and applicable acceptance IDs. Run npm run check
 or project_check; preserve failure output and fix root causes without weakening
 checks. For CI failures, use gh run view/logs and reproduce the failing command.
 Check the actual application build when one exists. For UI/geometry work include

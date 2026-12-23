@@ -7,6 +7,7 @@ import { validateSolid, type Kernel } from '../../../shared/geometry/kernel.ts';
 import { nativeBoolean, nativeExtrude, nativeScale, nativeTranslate, requireSolid } from './native-operations.ts';
 import { nativeResources } from './native-resources.ts';
 import { createBoundaryPatches } from './surface-sampling.ts';
+import { createSurfaceField } from './surface-fields.ts';
 import { fitPowerProfile } from './surface-fit.ts';
 import { reduceBoundaryCurve } from './surface-boundary-curve.ts';
 import type { BoundaryWork } from './surface-boundary-reparameterize.ts';
@@ -20,10 +21,11 @@ import type { BaseContour } from './layout-metadata.ts';
 import type { XY } from './layouts/cells.ts';
 import type { SpiralCenter } from './spiral-center.ts';
 
-export type BoundarySurfaceOptions = { width?: number; origin?: XY; footprint?: BaseContour;
+export type BoundarySurfaceOptions = { width?: number; origin?: XY; footprint?: BaseContour; displacement?: XY;
+  ring?: number; resolveReach?: (height: number) => XY;
   progress?: (stage: string) => void; boundaryReduction?: boolean; spiralCenter?: SpiralCenter; charge?: (count: number) => void };
 export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 47.5, origin = [0, 0], footprint,
-  progress = () => {}, boundaryReduction = true, spiralCenter = 'linear', charge }: BoundarySurfaceOptions = {}) {
+  progress = () => {}, boundaryReduction = true, spiralCenter = 'linear', charge, displacement = [0,0], ring=0, resolveReach }: BoundarySurfaceOptions = {}) {
   const parameters = validateParametersV3(input);
   if (parameters.planarTops) throw Error('Planar tops require the constrained plane builder.');
   if (!Number.isFinite(width) || width <= 0 || width > 2000 || origin.length !== 2 || !origin.every(Number.isFinite)) throw Error('Invalid boundary fixture dimensions.');
@@ -62,6 +64,13 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
       ? nativeFootprintMoments(kernel, footprint, parameters, { anchor: origin, spiralCenter, ...(charge ? { charge } : {}) })
       : rectangleSurfaceMoments(parameters, { minX: origin[0] - width / 2, maxX: origin[0] + width / 2,
         minY: origin[1] - width / 2, maxY: origin[1] + width / 2 }, spiralCenter);
+    if (resolveReach) {
+      const h = createSurfaceField(parameters,spiralCenter).evaluate(...origin);
+      const blended = parameters.stepBlend*mean.mean+(1-parameters.stepBlend)*h;
+      displacement = resolveReach(parameters.minimumRelief+parameters.depth*Math.min(1,blended+ring));
+    }
+    const [dx,dy] = displacement, reach = Math.hypot(dx,dy);
+    if (!Number.isFinite(reach)) throw Error('Invalid top displacement.');
     const box = own(topFace.boundingBox), half = width * parameters.topRatio / 2;
     const [min, max] = footprint ? box.bounds : [[origin[0] - half, origin[1] - half], [origin[0] + half, origin[1] + half]] as const;
     const patches = createBoundaryPatches({ ...parameters, stepBlend: 0 }, { minX: min[0] - .00001, maxX: max[0] + .00001, minY: min[1] - .00001, maxY: max[1] + .00001 }, spiralCenter, !!footprint, charge);
@@ -73,12 +82,21 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
     const fieldHeightValid = lowerHeight > baseZ && lowerHeight >= 1.2 && upperHeight <= 360;
     let poles = patches.reduce((sum, patch) => sum + patch.poles.length / 3, 0);
     const clip = own(nativeExtrude(kernel, own(nativeTranslate(kernel, topFace, 0, 0, -1)), 500));
+    let slopeX = 0, slopeY = 0, minimumHeight = Infinity;
     for (const patch of patches) {
       progress(`top-patch-${patch.id}`);
       const net = own(new kernel.NCollection_Array2_gp_Pnt(1, patch.degreeU + 1, 1, patch.degreeV + 1));
       for (let i = 0; i <= patch.degreeU; i++) for (let j = 0; j <= patch.degreeV; j++) {
         const offset = 3 * (i * (patch.degreeV + 1) + j), xyz = patch.poles.slice(offset, offset + 3);
-        const height = baseline + parameters.depth * parameters.stepBlend * mean.mean + (1 - parameters.stepBlend) * (xyz[2]! - baseline);
+        const height = baseline + parameters.depth * parameters.stepBlend * mean.mean + (1 - parameters.stepBlend) * (xyz[2]! - baseline) + parameters.depth*ring;
+        if (ring && height+physicalHeightErrorMm>baseline+parameters.depth) throw Error('Cannot certify the ring height on this curved surface. Reduce depth variation or disable Calm ring.');
+        if (reach) {
+          // Adjacent Bernstein poles bound the derivatives over the entire patch.
+          minimumHeight = Math.min(minimumHeight, height - baseZ);
+          const previous = offset - 3 * (patch.degreeV + 1);
+          if (i) slopeX = Math.max(slopeX, Math.abs((xyz[2]! - patch.poles[previous+2]!) / (xyz[0]! - patch.poles[previous]!)));
+          if (j) slopeY = Math.max(slopeY, Math.abs((xyz[2]! - patch.poles[offset-1]!) / (xyz[1]! - patch.poles[offset-2]!)));
+        }
         if (footprint && !fieldHeightValid && (height - physicalHeightErrorMm <= baseZ || height - physicalHeightErrorMm < 1.2 || height + physicalHeightErrorMm > 360)) throw Error('Continuous footprint cannot certify its vertical material bounds.');
         const point = new kernel.gp_Pnt(xyz[0]!, xyz[1]!, height);
         try { net.SetValue(i + 1, j + 1, point); } finally { point.delete(); }
@@ -95,10 +113,20 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
     topSewing.Perform();
     if (topSewing.NbMultipleEdges() || !topSewing.NbFreeEdges()) throw Error('Unexpected top boundary topology.');
     const topShell = own(cast(own(topSewing.SewedShape())));
-    for (const item of topShell.faces) faces.push(own(item));
+    for (const item of topShell.faces) {
+      own(item);
+      faces.push(reach ? own(nativeTranslate(kernel,item,dx,dy,0)) : item);
+    }
     const freeEdges = topSewing.NbFreeEdges(); progress(`top-sewn-${freeEdges}-boundary-edges`);
     const profile = fitPowerProfile(parameters.concavity, .0002 / (radius * Math.max(1 - parameters.topRatio, .000001)), !!footprint);
     const profileValues = [...profile.coefficients].reverse(), verticalDegree = profileValues.length - 1;
+    if (reach) {
+      const scales = profileValues.map(v => parameters.topRatio + (1-parameters.topRatio)*v);
+      const rate = verticalDegree * Math.max(...scales.slice(1).map((v,i)=>Math.abs(v-scales[i]!)));
+      const drift = (reach + radius*rate)*parameters.topRatio/Math.min(...scales);
+      if (!(minimumHeight > drift*Math.hypot(slopeX,slopeY)*(1-parameters.stepBlend)+physicalHeightErrorMm))
+        throw Error('Continuous footprint cannot certify unfolded flanks. Reduce lean or depth.');
+    }
     progress(`control-net-top-${poles}-profile-degree-${verticalDegree}`);
     if (footprint && profileValues.some(value => {
       const scale = parameters.topRatio + (1 - parameters.topRatio) * value; return scale <= 0 || scale > 1;
@@ -124,8 +152,8 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
         const boundary = curve.Pole(i);
         try { for (let j = 0; j <= verticalDegree; j++) {
           const scaling = parameters.topRatio + (1 - parameters.topRatio) * profileValues[j]!;
-          const point = new kernel.gp_Pnt(origin[0] + (boundary.X() - origin[0]) * scaling / parameters.topRatio,
-            origin[1] + (boundary.Y() - origin[1]) * scaling / parameters.topRatio, baseZ + (boundary.Z() - baseZ) * j / verticalDegree);
+          const point = new kernel.gp_Pnt(origin[0] + (boundary.X() - origin[0]) * scaling / parameters.topRatio + dx*j/verticalDegree,
+            origin[1] + (boundary.Y() - origin[1]) * scaling / parameters.topRatio + dy*j/verticalDegree, baseZ + (boundary.Z() - baseZ) * j / verticalDegree);
           try { net.SetValue(i, j + 1, point); weights.SetValue(i, j + 1, curve.Weight(i)); } finally { point.delete(); }
         } } finally { boundary.delete(); }
       }

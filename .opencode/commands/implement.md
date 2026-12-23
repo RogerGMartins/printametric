@@ -5,17 +5,18 @@ agent: build
 
 Implement: $ARGUMENTS
 
-Read AGENTS.md, docs/architecture.md, and the relevant spec. Inspect existing code
+Load project-planning. Read applicable engineering and spec sections. Inspect existing code
 and dependencies. Resolve blocking contract decisions before creating geometry
 or UI. For a new generator, implement validation and a small geometry/export test
 before connecting the editor. Use the same accepted model result for both views.
 
-Before application edits, read docs/plans/<feature>.md and confirm the user approved
+Before application edits, check the plan status, applicable decisions and linked
+ready tasks in docs/tasks/<feature>.md. Confirm the user approved
 the current plan. An explicit request to implement a plan already presented for
 review counts as approval; the file's existence or agent-written status alone does
 not. If the plan is missing, direct the user to /plan-implementation and stop. If
 approval is unclear, ask and stop. Do not write a plan and implement it in one turn.
-Record actual user approval in the plan, then follow its tasks and keep it current.
+Record actual user approval in the plan, then keep the linked task status current.
 Material changes to scope, architecture, or contracts require renewed review before
 implementing the affected work. For small fixes, a reviewed inline plan is sufficient.
 

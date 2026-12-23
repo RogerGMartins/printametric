@@ -9,6 +9,28 @@ import type { XY } from './layouts/cells.ts';
 export const MINIMUM_CLEARANCE = 0.81;
 type PlacedBounds = { id: string; bounds: Bounds; clearanceHull?: XY[] | null };
 
+/** Sweep full assembly boxes, including displaced tips. Yield each pair once. */
+export function* movementPairs(parts: readonly PlacedBounds[]): Generator<[number,number]> {
+  if(parts.length>4000) throw new DesignError('GENERATION_BUDGET','Clearance part budget exceeded.');
+  for(const {id,bounds:{min,max}} of parts) {
+    if(![...min,...max].every(Number.isFinite)||min.some((v,i)=>v>max[i]!))
+      throw new DesignError('CLEARANCE',`Invalid native bounds for ${id}.`);
+  }
+  const order=parts.map((_,i)=>i).sort((a,b)=>parts[a]!.bounds.min[0]-parts[b]!.bounds.min[0]);
+  let comparisons=0,pairs=0;
+  for(const [i,a] of order.entries()) {
+    const left=parts[a]!.bounds;
+    for(let j=i+1;j<order.length;j++) {
+      const b=order[j]!,right=parts[b]!.bounds;
+      if(right.min[0]>left.max[0]+MINIMUM_CLEARANCE)break;
+      if(++comparisons>1_000_000)throw new DesignError('GENERATION_BUDGET','Clearance spatial-query budget exceeded.');
+      if([1,2].some(k=>left.max[k]!+MINIMUM_CLEARANCE<right.min[k]!||right.max[k]!+MINIMUM_CLEARANCE<left.min[k]!))continue;
+      if(++pairs>200_000)throw new DesignError('GENERATION_BUDGET','Clearance candidate budget exceeded.');
+      yield [a,b];
+    }
+  }
+}
+
 /** For line-only bases, every ruled side is inside the convex hull of its four
  * corners. Include both base and X-scaled top vertices; engraving only removes
  * material. These are native contour coordinates, not tessellation vertices.

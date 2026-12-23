@@ -3,8 +3,9 @@
 import { DesignError } from '../model/budget.ts';
 import { LIMITS_V2, validateParametersV2, checkLayoutBudget } from '../model/validation-v2.ts';
 import { definitionDigest } from '../model/definition.ts';
+import { surfaceParameters, validateParametersV4 } from '../model/parameters-v4.ts';
 import { enumerateCells } from './layouts/cells.ts';
-import { clearancePairs } from './clearance.ts';
+import { clearancePairs, movementPairs } from './clearance.ts';
 import { abortable, requestBatch } from './batch-client.ts';
 import type { ParametersV2 } from '../model/parameters-v2.ts';
 import { validateParametersV3, layoutParametersV3 } from '../model/validation-v3.ts';
@@ -27,13 +28,14 @@ export interface LayoutHost {
 }
 
 export async function generateLayout(value: unknown, revision: number, accepted: LayoutSnapshot | null,
-  host: LayoutHost, signal: AbortSignal, generatorVersion: 2 | 3 = 2): Promise<LayoutSnapshot> {
-  if(generatorVersion!==2&&generatorVersion!==3)throw new DesignError('VERSION','Unsupported layout generator.');
-  const surface=generatorVersion===3?validateParametersV3(value):null;
-  const parameters=surface??validateParametersV2(value),layoutParameters=surface?layoutParametersV3(surface):validateParametersV2(value);
+  host: LayoutHost, signal: AbortSignal, generatorVersion: 2 | 3 | 4 = 2): Promise<LayoutSnapshot> {
+  if(generatorVersion!==2&&generatorVersion!==3&&generatorVersion!==4)throw new DesignError('VERSION','Unsupported layout generator.');
+  const movement=generatorVersion===4?validateParametersV4(value):null;
+  const surface=movement?surfaceParameters(movement):generatorVersion===3?validateParametersV3(value):null;
+  const parameters=movement??surface??validateParametersV2(value),layoutParameters=surface?layoutParametersV3(surface):validateParametersV2(value);
   if(!Number.isSafeInteger(revision)||revision<1)throw new DesignError('PROTOCOL','Invalid model revision.');
   // Pure enumeration rejects excessive cell/contour work before any native heap.
-  const reuse=Boolean(accepted&&sameFootprint(accepted.parameters,parameters)&&!(generatorVersion===2&&accepted.generatorVersion===3));
+  const reuse=Boolean(accepted&&sameFootprint(accepted.parameters,parameters)&&!(generatorVersion===2&&(accepted.generatorVersion??2)>2));
   const cells=reuse?[]:enumerateCells(layoutParameters);
   const started=performance.now(),job=new AbortController();
   const cancel=()=>job.abort(signal.reason??new DesignError('CANCELLED','Generation cancelled.'));
@@ -41,7 +43,11 @@ export async function generateLayout(value: unknown, revision: number, accepted:
   const timer=setTimeout(()=>job.abort(new DesignError('TIMEOUT','Generation exceeded 120 seconds. The previous design is retained. Increase pitch or reduce dimensions.','pitch')),LIMITS_V2.timeoutMs);
   const workers=accepted||host.reservedBytes?2:3;
   const bases: BaseContour[]=reuse?[...accepted!.bases]:[],excluded: ExcludedContour[]=reuse?[...accepted!.excluded]:[],parts: ArchivedPart[]=[];
-  if(surface&&reuse){bases.splice(0,bases.length,...bases.map(surfaceContourIdentity));excluded.splice(0,excluded.length,...excluded.map(surfaceContourIdentity));}
+  if(surface&&reuse){
+    const version=movement?4:3;
+    bases.splice(0,bases.length,...bases.map(b=>surfaceContourIdentity(b,version)));
+    excluded.splice(0,excluded.length,...excluded.map(b=>surfaceContourIdentity(b,version)));
+  }
   let retainedBytes=reuse?accepted!.partitionBytes:0,operations=0,triangles=0,wasmBytes=0,contourVertices=0;
   let evaluations=0,reservedOperations=0,reservedEvaluations=0;
   const acceptedBytes=accepted?accepted.retainedBytes+accepted.result.budget.meshBytes*3:0;
@@ -109,8 +115,14 @@ export async function generateLayout(value: unknown, revision: number, accepted:
     parts.sort((a,b)=>a.part.mapNumber-b.part.mapNumber);
     if(parts.length!==bases.length||parts.some((item,index)=>item.part.id!==bases[index]!.id||item.part.mapNumber!==index+1))
       throw new DesignError('PROTOCOL','Native generation lost a part or changed its identity.');
-    const pairs=clearancePairs(parts.map(item=>({id:item.part.id,bounds:item.assemblyBounds,clearanceHull:item.clearanceHull})));
-    await run('clearance',pairs.map(([a,b])=>[parts[a],parts[b]]),()=>{});
+    const boxes=parts.map(item=>({id:item.part.id,bounds:item.assemblyBounds,clearanceHull:item.clearanceHull}));
+    const pairs=movement?movementPairs(boxes):clearancePairs(boxes);
+    const chunk:[ArchivedPart,ArchivedPart][]=[];
+    for(const [a,b] of pairs){
+      chunk.push([parts[a]!,parts[b]!]);
+      if(chunk.length===workers*32){await run('clearance',chunk,()=>{});chunk.length=0;}
+    }
+    if(chunk.length)await run('clearance',chunk,()=>{});
     const bounds={min:[Infinity,Infinity,Infinity] as [number,number,number],max:[-Infinity,-Infinity,-Infinity] as [number,number,number]};
     let meshBytes=0;
     for(const item of parts){
@@ -120,7 +132,7 @@ export async function generateLayout(value: unknown, revision: number, accepted:
     const exclusionKey=excluded.length?Array.from(new Uint8Array(await abortable(crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(excluded))),job.signal)),v=>v.toString(16).padStart(2,'0')).join(''):'';
     check();
     return {parameters,generatorVersion,bases,excluded,parts,exclusionKey,partitionBytes,retainedBytes,
-      result:{revision,digest:definitionDigest(surface?{modelSchemaVersion:3,generatorVersion:3,parameters:surface}:{modelSchemaVersion:2,generatorVersion:2,parameters:layoutParameters}),units:'mm',parts:parts.map(item=>item.part),bounds,
+      result:{revision,digest:definitionDigest(movement?{modelSchemaVersion:4,generatorVersion:4,parameters:movement}:surface?{modelSchemaVersion:3,generatorVersion:3,parameters:surface}:{modelSchemaVersion:2,generatorVersion:2,parameters:layoutParameters}),units:'mm',parts:parts.map(item=>item.part),bounds,
         diagnostics:excluded.length?[`${excluded.length} fragments excluded. Review the numbered plan before export.`]:[],
         budget:{triangles,meshBytes,wasmBytes,elapsedMs:performance.now()-started}}};
   }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);job.abort();}

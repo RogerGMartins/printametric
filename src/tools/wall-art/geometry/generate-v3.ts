@@ -5,9 +5,12 @@ import type { Kernel } from '../../../shared/geometry/kernel.ts';
 import type { Bounds } from '../../../shared/geometry/types.ts';
 import { DesignError } from '../model/budget.ts';
 import { validateParametersV3 } from '../model/validation-v3.ts';
+import { surfaceParameters, validateParametersV4 } from '../model/parameters-v4.ts';
+import { prepareMovement } from './movement-native.ts';
 import { partTopologyKey } from '../model/part-identity.ts';
 import type { BaseContour } from './layout-metadata.ts';
 import type { CanonicalPartV2 } from './generate-v2.ts';
+import type { GlyphTemplates } from './engraving.ts';
 import { selectNativeAnchor } from './surface-anchor.ts';
 import { nativeFootprintMoments } from './surface-footprint.ts';
 import { buildPlanarFootprint } from './surface-planar-native.ts';
@@ -18,15 +21,29 @@ import { meshBoundarySurface, type SurfaceMeshCandidate } from './surface-mesh.t
 import { GENERATOR_3_SPIRAL_CENTER } from './spiral-center.ts';
 import { nativeExtrude, nativeTranslate, requireSolid } from './native-operations.ts';
 
-export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour, charge: (count: number) => void): CanonicalPartV2 {
-  const p = validateParametersV3(input);
-  if (!source.id.startsWith('wa-g3-') || !Number.isSafeInteger(source.mapNumber) || source.mapNumber < 1 || source.mapNumber > 4000)
-    throw new DesignError('IDENTITY', 'Generator 3 requires a numbered native contour.');
+type Movement = ReturnType<ReturnType<typeof prepareMovement>['resolve']>;
+export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour, charge: (count: number) => void, templates?: GlyphTemplates): CanonicalPartV2 & {movement?: Movement} {
+  const v4 = source.id.startsWith('wa-g4-') ? validateParametersV4(input) : undefined;
+  let p = v4 ? surfaceParameters(v4) : validateParametersV3(input);
+  let movement: Movement | undefined;
+  if ((!v4 && !source.id.startsWith('wa-g3-')) || !Number.isSafeInteger(source.mapNumber) || source.mapNumber < 1 || source.mapNumber > 4000)
+    throw new DesignError('IDENTITY', 'Surface generation requires a numbered native contour.');
   partTopologyKey(source);
   let bare: (SurfaceMeshCandidate & { translation?: [number, number, number] }) | undefined;
   let final: ReturnType<typeof identifyFootprintCandidate> | undefined;
   try {
+    let field: ReturnType<typeof prepareMovement> | undefined;
+    if (v4?.points.length) {
+      const face = deserializeShape(source.nativeFace);
+      try {
+        if (!(face instanceof Face)) throw new DesignError('CONTOUR', 'Expected a native footprint face.');
+        const anchor = selectNativeAnchor(kernel,face,source.centroid);
+        field = prepareMovement(kernel,face,source,anchor.point,v4);
+        p = {...p,topRatio:field.effectiveRatio};
+      } finally { face.delete(); }
+    }
     if (p.depth === 0 && p.minimumRelief === 0) {
+      if (field) throw new DesignError('CONTOUR','Add relief before moving tips.');
       const face = deserializeShape(source.nativeFace);
       try {
         const local = nativeTranslate(kernel, face, -source.centroid[0], -source.centroid[1], 0);
@@ -47,13 +64,24 @@ export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour,
         { anchor: anchor.point, ratio: p.topRatio, plane: true, spiralCenter: GENERATOR_3_SPIRAL_CENTER, charge }) : undefined;
       const coefficients = fitted?.fitted?.coefficients ?? [mean.mean, 0, 0], blend = p.stepBlend;
       const z = (p.plinthEnabled ? p.baseThickness : 0) + p.minimumRelief;
+      const h = blend * mean.mean + (1 - blend) * coefficients[0]!;
+      const normalized = field?.ring ? Math.min(1,h+field.ring) : h;
+      movement = field?.resolve(p.minimumRelief+p.depth*normalized);
       bare = { ...buildPlanarFootprint(kernel, { ...source, centroid: anchor.point }, {
+        ...(movement ? {displacement:movement.displacement} : {}),
         ratio: p.topRatio, concavity: p.concavity, baseThickness: p.plinthEnabled ? p.baseThickness : 0,
-        top: [z + p.depth * (blend * mean.mean + (1 - blend) * coefficients[0]!),
+        top: [z + p.depth * normalized,
           p.depth * (1 - blend) * coefficients[1]! / (fitted?.scale ?? 1), p.depth * (1 - blend) * coefficients[2]! / (fitted?.scale ?? 1)],
       }), translation: [...anchor.point, 0], physicalHeightErrorMm: p.depth * (blend * mean.error + (1 - blend) * (fitted?.fitted?.error ?? mean.error)) };
-    } else bare = buildBoundarySurface(kernel, p, { footprint: source, spiralCenter: GENERATOR_3_SPIRAL_CENTER, charge });
-    final = identifyFootprintCandidate(kernel, p, source, bare);
+    } else {
+      const curved = field;
+      bare = buildBoundarySurface(kernel, p, { footprint: source, spiralCenter: GENERATOR_3_SPIRAL_CENTER, charge,
+        ...(curved ? {ring:curved.ring,resolveReach(height: number) {
+          movement = curved.resolve(height);
+          return movement.displacement;
+        }} : {}) });
+    }
+    final = identifyFootprintCandidate(kernel, p, source, bare, templates);
     surfaceErrorLedger(kernel, final, p.topRatio);
     const checked = meshBoundarySurface(final), translation = final.translation;
     const box = final.solid.boundingBox;
@@ -65,7 +93,7 @@ export function buildPartV3(kernel: Kernel, input: unknown, source: BaseContour,
     } finally { box.delete(); }
     const result: CanonicalPartV2 = { solid: final.solid, identification: final.identification, assemblyBounds, clearanceHull: null,
       part: { id: source.id, mapNumber: source.mapNumber, translation, bounds: checked.bounds, volume: checked.nativeVolume, mesh: checked.mesh } };
-    final = undefined; return result;
+    final = undefined; return movement ? {...result,movement} : result;
   } catch(error) {
     const message=error instanceof Error?error.message:'Native surface construction failed.';
     throw new DesignError(error instanceof DesignError?error.code:'CAD',`Part ${source.mapNumber} (${source.id}): ${message}`,

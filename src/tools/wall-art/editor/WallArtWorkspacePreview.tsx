@@ -8,6 +8,6 @@ export function WallArtWorkspacePreview({editor}:{editor:WallArtEditor}) {
   return <>
     {layout&&<div className="preview-mode" role="group" aria-label="Model preview mode"><button type="button" aria-pressed={!plan} onClick={()=>setPlan(false)}>3D</button><button type="button" aria-pressed={plan} onClick={()=>setPlan(true)}>Numbered plan</button></div>}
     <div className="preview-layer" hidden={Boolean(plan&&layout)}><WallArtPreview result={result}/></div>
-    {plan&&layout&&<WallArtPlan layout={layout} number={editor.selectedPart} setNumber={editor.setSelectedPart}/>}
+    {plan&&layout&&<WallArtPlan editor={editor} layout={layout} number={editor.selectedPart} setNumber={editor.setSelectedPart}/>}
   </>;
 }

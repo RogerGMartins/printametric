@@ -3,7 +3,7 @@
 The selected **Gridline** application replaces the previous visual proposals.
 The user approved its [implementation plan](../plans/gridline-application.md) on
 2026-10-31. That plan records implementation and verification evidence. Earlier
-[T6 results](../plans/website-foundation.md#t6-checkpoint--2026-10-31) remain historical
+[T6 results](../qa/website-foundation.md#t6-checkpoint--2026-10-31) remain historical
 evidence for the previous UI, not Gridline visual acceptance.
 
 Product and stack: [product](../product.md), [architecture](../architecture.md),

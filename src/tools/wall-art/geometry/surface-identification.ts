@@ -3,7 +3,7 @@
 import { deserializeShape, makePolygon, measureShapeVolumeProperties, isShape3D, type Shape3D } from 'replicad';
 import { validateSolid, type Kernel } from '../../../shared/geometry/kernel.ts';
 import { validateParametersV3, layoutParametersV3 } from '../model/validation-v3.ts';
-import { engravePart, identificationPolygons, type Identification } from './engraving.ts';
+import { engravePart, identificationPolygons, type GlyphTemplates, type Identification } from './engraving.ts';
 import { nativeBoolean, nativeExtrude, nativeTranslate, requireSolid } from './native-operations.ts';
 import { nativeResources } from './native-resources.ts';
 import type { BaseContour } from './layout-metadata.ts';
@@ -11,7 +11,7 @@ import { meshWithNativeVertices, type SurfaceMeshOptions } from './surface-verte
 import type { SurfaceMeshCandidate } from './surface-mesh.ts';
 
 type BareIdentification = { solid: Shape3D; identification: Identification & { reason?: 'glyph-fit' | 'residual-floor' }; operations: number };
-export function identifyBarePart(kernel: Kernel, input: unknown, base: BaseContour, solid: Shape3D): BareIdentification {
+export function identifyBarePart(kernel: Kernel, input: unknown, base: BaseContour, solid: Shape3D, templates?: GlyphTemplates): BareIdentification {
   const p = validateParametersV3(input);
   if (p.plinthEnabled) throw Error('Bare identification requires an actual no-plinth part.');
   validateSolid(kernel, solid);
@@ -29,7 +29,7 @@ export function identifyBarePart(kernel: Kernel, input: unknown, base: BaseConto
     const source = own(deserializeShape(base.nativeFace)), face = own(nativeTranslate(kernel, source, -base.centroid[0], -base.centroid[1], 0));
     const referenceHeight = p.engravingDepth + 1.2;
     count(); const reference = own(nativeExtrude(kernel, face, referenceHeight));
-    const placement = engravePart(kernel, { ...layoutParametersV3(p), baseThickness: referenceHeight }, base, reference, count);
+    const placement = engravePart(kernel, { ...layoutParametersV3(p), baseThickness: referenceHeight }, base, reference, count, templates);
     own(placement.solid);
     if (placement.identification.status === 'map-only') return { solid: solid.clone(), identification: { status: 'map-only', reason: 'glyph-fit' }, operations };
     if (placement.identification.status !== 'engraved') throw Error('Unexpected bare identification placement state.');
@@ -66,7 +66,7 @@ export function identifyBarePart(kernel: Kernel, input: unknown, base: BaseConto
 
 /** Candidate/source stay caller-owned. The new mesher closes over the identified
  * final solid, never the uncut source; translation remains in the shape frame. */
-export function identifyFootprintCandidate<T extends SurfaceMeshCandidate & { translation?: [number, number, number] }>(kernel: Kernel, input: unknown, base: BaseContour, candidate: T) {
+export function identifyFootprintCandidate<T extends SurfaceMeshCandidate & { translation?: [number, number, number] }>(kernel: Kernel, input: unknown, base: BaseContour, candidate: T, templates?: GlyphTemplates) {
   const p = validateParametersV3(input), translation = candidate.translation;
   if (!translation || translation.length !== 3 || !translation.every(Number.isFinite) || translation[2] !== 0 ||
     base.centroid.length !== 2 || !base.centroid.every(Number.isFinite)) throw Error('Identification requires a bounded footprint coordinate frame.');
@@ -75,7 +75,7 @@ export function identifyFootprintCandidate<T extends SurfaceMeshCandidate & { tr
   let identified: { solid: Shape3D; identification: Identification; operations?: number } | undefined, solid: Shape3D | undefined, operations = 0;
   const count = () => { if (++operations > 4096) throw Error('Footprint identification exceeds its bounded operation allowance.'); };
   try {
-    identified = p.plinthEnabled ? engravePart(kernel, layoutParametersV3(p), base, centered, count) : identifyBarePart(kernel, p, base, centered);
+    identified = p.plinthEnabled ? engravePart(kernel, layoutParametersV3(p), base, centered, count, templates) : identifyBarePart(kernel, p, base, centered, templates);
     operations = identified.operations ?? operations;
     solid = requireSolid(nativeTranslate(kernel, identified.solid, -dx, -dy, 0)); validateSolid(kernel, solid);
     const identification: Identification = identified.identification.status === 'engraved'

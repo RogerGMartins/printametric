@@ -32,13 +32,13 @@ Done when the website structure and experience are agreed and ready to build.
 Planned spec: `docs/specs/website-foundation.md`
 
 - [x] Set up the application with the selected stack and existing root lockfile.
-  Verified in the [T1 checkpoint](plans/website-foundation.md#t1-checkpoint--2026-10-30).
+  Verified in the [T1 checkpoint](qa/website-foundation.md#t1-checkpoint--2026-10-30).
 - [x] Implement responsive styling, shared layout, navigation, and routing.
   T3 browser checks cover both themes, history/focus, and 320–1280 px widths. See the
-  [T3 checkpoint](plans/website-foundation.md#t3-checkpoint--2026-10-30).
+  [T3 checkpoint](qa/website-foundation.md#t3-checkpoint--2026-10-30).
 - [x] Build the tool-first workspace shell, light/dark themes, and supporting content.
   Help/About and full-license access are implemented; see the
-  [T4 checkpoint](plans/website-foundation.md#t4-checkpoint--2026-10-30).
+  [T4 checkpoint](qa/website-foundation.md#t4-checkpoint--2026-10-30).
   The approved [Gridline migration](plans/gridline-application.md) replaces the old
   presentation with one application and retires the standalone studies.
 - [x] Build the wall-art page layout for subsequent editor integration.
@@ -70,9 +70,13 @@ Phase 03's [reviewed shape/surface scope](specs/wall-art-shape-surface.md) has i
 accepted native-CAD checkpoint and completed production integration. Fresh generator-3
 designs use stepped Wave; seven fields, shape controls, independent seeds and
 direct confirmed upgrades from v1/v2 are connected. The
-[implementation plan](plans/wall-art-shape-surface.md#integrated-production-qualification--2026-11-10) records the passing shared gate,
+[implementation plan](qa/wall-art-shape-surface.md#integrated-production-qualification--2026-11-10) records the passing shared gate,
 100-part production/export qualification and remaining measured limits. This does not complete mounting, print preparation
 or hosting, and does not convert the 4,000-part ceiling into a throughput promise.
+
+Phase 04 adds [movement](specs/wall-art-movement.md) to new generator-4 designs.
+The [local checks](qa/wall-art-movement.md) cover the 100-part starter, eight
+competing points, editor interaction and all three export formats.
 
 - [ ] Define the first panel/pattern, backing and mounting, parameter ranges,
   clearances, tolerances, and generation budgets.

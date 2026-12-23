@@ -5,11 +5,11 @@ import { serializeDesign } from '../../src/tools/wall-art/model/design-file.ts';
 import { DEFAULT_PARAMETERS } from '../../src/tools/wall-art/model/parameters.ts';
 
 // The core regressions intentionally exercise generator 1, including its camera
-// and original file/export contracts. New sessions now start with generator 3.
+// and original file/export contracts. New sessions now start with generator 4.
 async function openLegacyDesign(page:Page){
   await page.goto('/');await page.locator('.settings-drawer > summary').click();
   await page.getByLabel('Load design JSON').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(serializeDesign({...DEFAULT_PARAMETERS}))});
-  await expect(page.getByRole('button',{name:'Preview upgrade to generator 3'})).toBeEnabled({timeout:30000});
+  await expect(page.getByRole('button',{name:'Preview upgrade to generator 4'})).toBeEnabled({timeout:30000});
   await page.locator('.settings-drawer > summary').click();
 }
 

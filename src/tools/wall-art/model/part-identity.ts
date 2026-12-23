@@ -11,7 +11,7 @@ export function partTopologyKey(part: { id: string; cellKey?: string }): string 
     if (![legacy[1], legacy[2]].every(value => Number.isSafeInteger(Number(value)))) throw new DesignError('IDENTITY', 'Invalid legacy lattice index.');
     return `s:${legacy[1]},${legacy[2]}:c0:i0`;
   }
-  const match = /^wa-g[23]-(.+):c(0|[1-9]\d*):i(0|[1-9]\d*)$/.exec(part.id);
+  const match = /^wa-g[234]-(.+):c(0|[1-9]\d*):i(0|[1-9]\d*)$/.exec(part.id);
   if (!match || !part.cellKey || part.cellKey.length > 128 || match[1] !== part.cellKey ||
     ![match[2], match[3]].every(value => Number.isSafeInteger(Number(value))))
     throw new DesignError('IDENTITY', 'The part identity does not match its lattice/component key.');
@@ -19,11 +19,11 @@ export function partTopologyKey(part: { id: string; cellKey?: string }): string 
 }
 
 /** Reuse immutable native partition data; only the returned record receives a v3 ID. */
-export function surfaceContourIdentity<T extends BaseContour | ExcludedContour>(source: T): T {
-  return { ...source, id: `wa-g3-${partTopologyKey(source)}` };
+export function surfaceContourIdentity<T extends BaseContour | ExcludedContour>(source: T, version: 3|4=3): T {
+  return { ...source, id: `wa-g${version}-${partTopologyKey(source)}` };
 }
 
-export function upgradePartCorrespondence(source: readonly Identity[], target: readonly Identity[]) {
+export function upgradePartCorrespondence(source: readonly Identity[], target: readonly Identity[], version:3|4=3) {
   if (!source.length || source.length !== target.length || source.length > LIMITS_V2.parts)
     throw new DesignError('IDENTITY', 'Upgrade correspondence requires the same bounded set of retained parts.');
   const index = (parts: readonly Identity[]) => {
@@ -39,7 +39,7 @@ export function upgradePartCorrespondence(source: readonly Identity[], target: r
   const old = index(source), next = index(target);
   return [...old].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, previous]) => {
     const candidate = next.get(key);
-    if (!candidate || !candidate.id.startsWith('wa-g3-')) throw new DesignError('IDENTITY', 'The upgrade changed a retained lattice/component identity.');
+    if (!candidate || !candidate.id.startsWith(`wa-g${version}-`)) throw new DesignError('IDENTITY', 'The upgrade changed a retained lattice/component identity.');
     return { key, sourceId: previous.id, targetId: candidate.id, sourceNumber: previous.mapNumber, targetNumber: candidate.mapNumber };
   });
 }

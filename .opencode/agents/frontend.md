@@ -1,10 +1,11 @@
 ---
 description: Designs and implements the model editor UI, responsive layouts, accessible parameter controls, and preview interactions.
 mode: subagent
+model: openai/gpt-6.3-astra#medium
 ---
 
-Read AGENTS.md, docs/product.md, docs/architecture.md, and the relevant feature
-spec. Work only on the requested UI scope. Design for the flow from parameters
+Use docs/README.md to locate only relevant product, UI and shell sections.
+Work only on the requested UI scope. Design for the flow from parameters
 to preview to export, with clear millimeter units and visible validation.
 
 Use the selected React/TypeScript/Vite stack and React Three Fiber for the preview.
