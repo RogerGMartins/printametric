@@ -96,6 +96,8 @@ experience; correctness checks remain part of this implementation.
 [Phase 05 editor](specs/wall-art-editor.md) is in [qualification](qa/wall-art-editor.md).
 [Phase 06 projects](specs/wall-art-projects.md) adds local recovery and portable designs. See [qualification](qa/wall-art-projects.md).
 
+[Phase 07 frame](specs/wall-art-frame.md) adds a backing, tile map and coupon for [digital evaluation](qa/wall-art-frame.md). Physical qualification and the Phase 08 print kit remain separate.
+
 Core provides numeric controls, camera inspection, worker recovery and explicit
 local save/load/export. This is partial editor delivery; catalogue, automatic
 storage, exploded/component views and print preparation remain later work.

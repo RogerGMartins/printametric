@@ -3,11 +3,13 @@ import { cast, isShape3D, type AnyShape, type Shape3D } from 'replicad';
 import type { Kernel } from '../../../shared/geometry/kernel.ts';
 import { DesignError } from '../model/budget.ts';
 
-export function nativeBoolean(kernel: Kernel, kind: 'cut' | 'fuse' | 'common', left: AnyShape, right: AnyShape): AnyShape {
+export function nativeBoolean(kernel: Kernel, kind: 'cut' | 'fuse' | 'common', left: AnyShape, right: AnyShape | AnyShape[]): AnyShape {
   const Operation = kind === 'cut' ? kernel.BRepAlgoAPI_Cut : kind === 'fuse' ? kernel.BRepAlgoAPI_Fuse : kernel.BRepAlgoAPI_Common;
   const builder = new Operation(), args = new kernel.NCollection_List_TopoDS_Shape(), tools = new kernel.NCollection_List_TopoDS_Shape();
   try {
-    args.Append(left.wrapped); tools.Append(right.wrapped); builder.SetArguments(args); builder.SetTools(tools);
+    args.Append(left.wrapped);
+    for(const tool of Array.isArray(right)?right:[right])tools.Append(tool.wrapped);
+    builder.SetArguments(args); builder.SetTools(tools);
     builder.SetNonDestructive(true); builder.SetToFillHistory(false); builder.Build();
     if (!builder.IsDone()) throw new DesignError('CAD_BOOLEAN', `Native ${kind} failed.`);
     builder.SimplifyResult(true,true,0.001);

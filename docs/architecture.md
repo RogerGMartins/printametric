@@ -15,3 +15,6 @@ Schema 5 keeps palette metadata outside generator 4. `DesignClient` assigns mate
 - [Hosting and references](engineering/hosting.md)
 
 [QA](qa/README.md) · [Historical investigations](investigations/README.md) · [Documentation](README.md)
+## Frame data flow
+
+The [frame](specs/wall-art-frame.md) uses schema 6/generator 5. The worker reuses generator 4 decorative parts. `layout-coordinator.ts` schedules `frame-batch.ts` after clearance. It passes contours and native archives for the same candidate. The result retains assembly tiles and coupon archives separately. The tile map carries print transforms. Frame export selects the accepted tile set before invoking the shared layout exporter. The geometry digest includes frame and bed settings. Preview colour and visibility are local.

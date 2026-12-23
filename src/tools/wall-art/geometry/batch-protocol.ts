@@ -9,6 +9,12 @@ import type { buildPartV3 } from './generate-v3.ts';
 import type { BaseContour, ExcludedContour } from './layout-metadata.ts';
 import type { Cell, XY } from './layouts/cells.ts';
 import type { Identification } from './engraving.ts';
+import type {FrameDesign} from '../model/definition.ts';
+import type {tileFrame} from './frame-tiles.ts';
+
+export type FrameJob=Pick<FrameDesign,'frame'|'bed'> & {bases:BaseContour[];parts:ArchivedPart[]};
+export type FrameResult={tiles:Omit<ReturnType<typeof tileFrame>['tiles'][number],'solid'>[];
+  centers:number[][];exceptions:string[];boss:number;parts:ArchivedPart[];coupon:ArchivedPart[]};
 
 export interface ArchivedPart {
   movement?: NonNullable<ReturnType<typeof buildPartV3>['movement']>;
@@ -17,15 +23,17 @@ export interface ArchivedPart {
 }
 export type BatchRequest = { parameters: ParametersV2 | ParametersV3 | ParametersV4; generatorVersion?: 2 | 3 | 4;
   operationLimit?: number; evaluationLimit?: number; module: WebAssembly.Module; reservation: number } & (
-  { stage: 'partition'; items: Cell[] } | { stage: 'parts'; items: BaseContour[] } |
+  { stage:'frame';items:[FrameJob] } | { stage: 'partition'; items: Cell[] } | { stage: 'parts'; items: BaseContour[] } |
   { stage: 'clearance'; items: [ArchivedPart, ArchivedPart][] } | { stage: 'step'; items: ArchivedPart[] });
 export interface BatchResult {
+  frame?:FrameResult;
   bases: BaseContour[]; excluded: ExcludedContour[]; parts: ArchivedPart[];
   operations: number; triangles: number; retainedBytes: number; wasmBytes: number;
   evaluations?: number;
   step?: Uint8Array<ArrayBuffer>;
 }
 export interface LayoutSnapshot {
+  frame?:FrameResult;
   parameters: ParametersV2 | ParametersV3 | ParametersV4; generatorVersion?: 2 | 3 | 4; result: ModelResult; parts: ArchivedPart[];
   bases: BaseContour[]; excluded: ExcludedContour[]; exclusionKey: string;
   partitionBytes: number; retainedBytes: number;

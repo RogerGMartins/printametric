@@ -10,7 +10,7 @@ export const MINIMUM_CLEARANCE = 0.81;
 type PlacedBounds = { id: string; bounds: Bounds; clearanceHull?: XY[] | null };
 
 /** Sweep full assembly boxes, including displaced tips. Yield each pair once. */
-export function* movementPairs(parts: readonly PlacedBounds[]): Generator<[number,number]> {
+export function* movementPairs(parts: readonly PlacedBounds[], clearance=MINIMUM_CLEARANCE): Generator<[number,number]> {
   if(parts.length>4000) throw new DesignError('GENERATION_BUDGET','Clearance part budget exceeded.');
   for(const {id,bounds:{min,max}} of parts) {
     if(![...min,...max].every(Number.isFinite)||min.some((v,i)=>v>max[i]!))
@@ -22,9 +22,9 @@ export function* movementPairs(parts: readonly PlacedBounds[]): Generator<[numbe
     const left=parts[a]!.bounds;
     for(let j=i+1;j<order.length;j++) {
       const b=order[j]!,right=parts[b]!.bounds;
-      if(right.min[0]>left.max[0]+MINIMUM_CLEARANCE)break;
+      if(right.min[0]>left.max[0]+clearance)break;
       if(++comparisons>1_000_000)throw new DesignError('GENERATION_BUDGET','Clearance spatial-query budget exceeded.');
-      if([1,2].some(k=>left.max[k]!+MINIMUM_CLEARANCE<right.min[k]!||right.max[k]!+MINIMUM_CLEARANCE<left.min[k]!))continue;
+      if([1,2].some(k=>left.max[k]!+clearance<right.min[k]!||right.max[k]!+clearance<left.min[k]!))continue;
       if(++pairs>200_000)throw new DesignError('GENERATION_BUDGET','Clearance candidate budget exceeded.');
       yield [a,b];
     }

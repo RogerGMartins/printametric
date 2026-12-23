@@ -15,9 +15,18 @@ export type DesignDefinition = { modelSchemaVersion: 1; generatorVersion: 1; par
   | { modelSchemaVersion: 4; generatorVersion: 4; parameters: ParametersV4 };
 import { validatePalette, type Palette } from './colour.ts';
 export type ColourDesign = {modelSchemaVersion:5; generatorVersion:4; parameters:ParametersV4; palette:Palette};
-export type SavedDefinition = DesignDefinition | ColourDesign;
+import {validateFrame,type Frame} from './frame.ts';
+import {validateBed,type Bed} from './frame-bed.ts';
+export type FrameDesign={modelSchemaVersion:6;generatorVersion:5;parameters:ParametersV4;palette:Palette;frame:Frame;bed:Bed};
+export type SavedDefinition = DesignDefinition | ColourDesign | FrameDesign;
 
 export function validateSavedDefinition(value: unknown): SavedDefinition {
+  if(value && typeof value==='object' && Object.getOwnPropertyDescriptor(value,'modelSchemaVersion')?.value===6){
+    const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette','frame','bed']);
+    if(d.generatorVersion!==5)throw new DesignError('VERSION','Schema 6 requires generator 5.');
+    const parameters=validateParametersV4(d.parameters);
+    return {modelSchemaVersion:6,generatorVersion:5,parameters,palette:validatePalette(d.palette),frame:validateFrame(d.frame,parameters),bed:validateBed(d.bed)};
+  }
   if(value && typeof value==='object' && Object.getOwnPropertyDescriptor(value,'modelSchemaVersion')?.value===5){
     const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette']);
     if(d.generatorVersion!==4) throw new DesignError('VERSION','Schema 5 requires generator 4.');
@@ -39,11 +48,12 @@ export function validateDesignDefinition(value: unknown): DesignDefinition {
 }
 
 export function geometryDefinition(d:SavedDefinition):DesignDefinition {
-  return d.modelSchemaVersion===5?{modelSchemaVersion:4,generatorVersion:4,parameters:d.parameters}:d;
+  return 'palette' in d?{modelSchemaVersion:4,generatorVersion:4,parameters:d.parameters}:d;
 }
 
 export function definitionDigest(definition: SavedDefinition): string {
   const d = validateSavedDefinition(definition);
+  if(d.generatorVersion===5)return `wa-6-5:${JSON.stringify([d.parameters,d.frame,d.bed])}`;
   if (d.generatorVersion === 4) return `wa-4-4:${JSON.stringify(d.parameters)}`;
   if (d.generatorVersion === 1) return parameterDigest(d.parameters);
   if (d.generatorVersion === 2) return `wa-2-2:${PARAMETER_NAMES_V2.map(name => d.parameters[name]).join(',')}`;

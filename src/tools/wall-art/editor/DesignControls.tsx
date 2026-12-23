@@ -1,5 +1,6 @@
 /** Document actions and active colour slots in the settings drawer. */
 import {useState} from 'react';
+import {FrameControls} from './FrameControls.tsx';
 import {catalogue,shortcuts,recolour} from '../model/catalogue.ts';
 import type {Palette} from '../model/colour.ts';
 import type {WallArtEditor} from './useWallArt.ts';
@@ -28,15 +29,20 @@ export function DesignControls({editor}:{editor:WallArtEditor}){
     if(window.confirm(`Replace layout, shape, surface, movement and palette with ${item.title}? Keep the panel size.`))recipe(item,`Random ${seed}: `);
   }
   return <>
+    <details className="layout-advanced"><summary>Frame</summary>
+      {editor.frameDesign?<FrameControls key={result?.revision} editor={editor} design={editor.frameDesign}/>:<><p>Preview generator 5 to add a mounting frame. Your original stays accepted until you confirm.</p><button type="button" disabled={!editor.ready} onClick={editor.upgrade}>Preview frame upgrade</button></>}
+    </details>
     <details className="layout-advanced"><summary>Build plate and statistics</summary>
+      {editor.frameDesign?<p>Set the build plate in Frame.</p>:<>
       <div className="parameter-grid">{(['width','depth'] as const).map(axis=><label key={axis} className="parameter-field">Plate {axis} (mm)<input key={printer[axis]} required type="number" min={1} step="any" defaultValue={printer[axis]} onBlur={e=>preference(axis,e.target)}/></label>)}</div>
       <p>Project preferences. Fit and plate counts are unavailable.</p>
-      {accepted?.definition.modelSchemaVersion===5&&result&&<>
+      </>}
+      {accepted&&'palette' in accepted.definition&&result&&<>
         <h3>Last accepted model</h3>
         <p>{result.parts.length} parts · {new Set(result.parts.map(part=>part.material?.slot)).size} of {accepted.definition.palette.bandCount} colours used · {result.budget.triangles} triangles</p>
         <p>Nominal: {accepted.definition.parameters.width} × {accepted.definition.parameters.height} mm. Actual X × Y × Z: {result.bounds.max.map((v,i)=>(v-result.bounds.min[i]!).toFixed(2)).join(' × ')} mm.</p>
         <label className="parameter-field">Density (g/cm³)<input key={printer.density} required type="number" min={0.5} max={3} step="any" defaultValue={printer.density} onChange={e=>setDensity(e.target.validity.valid?e.target.valueAsNumber:NaN)} onBlur={e=>{setDensity(undefined);preference('density',e.target);}}/></label>
-        <p>Decorative: {(volume/1000).toFixed(2)} cm³. Weight: {Number.isFinite(density)?`${(volume*density/1000).toFixed(2)} g`:'unavailable'}. No frame.</p>
+        <p>Decorative: {(volume/1000).toFixed(2)} cm³. Weight: {Number.isFinite(density)?`${(volume*density/1000).toFixed(2)} g`:'unavailable'}. {accepted.layout?.frame?'Frame weight shown separately.':'No frame.'}</p>
         <p>Solid-material estimate; excludes infill changes, supports, brim, purge and waste.</p>
       </>}
     </details>

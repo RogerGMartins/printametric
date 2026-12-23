@@ -1,5 +1,14 @@
 /** Build a proposal without accepting the intermediate surface projection. */
-import { validateDesignDefinition } from './definition.ts';
+import { validateDesignDefinition,validateSavedDefinition,type FrameDesign } from './definition.ts';
+import {defaultBed} from './frame-bed.ts';
+import {defaultFrame} from './frame.ts';
+
+export function proposeUpgradeV6(input:unknown):FrameDesign {
+  const previous=validateSavedDefinition(input);
+  if(previous.modelSchemaVersion===6)throw Error('This design already supports frames.');
+  const colour=previous.modelSchemaVersion===5?previous:proposeUpgradeV5(previous);
+  return {...colour,modelSchemaVersion:6,generatorVersion:5,frame:{...defaultFrame},bed:structuredClone(defaultBed)};
+}
 import { proposeUpgradeV3 } from './migrate-v3.ts';
 import { DEFAULT_MOVEMENT, validateParametersV4 } from './parameters-v4.ts';
 import { defaultPalette } from './colour.ts';

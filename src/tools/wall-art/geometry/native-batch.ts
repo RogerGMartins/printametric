@@ -15,6 +15,7 @@ import { validateParametersV3, layoutParametersV3 } from '../model/validation-v3
 import { surfaceContourIdentity } from '../model/part-identity.ts';
 import { surfaceParameters, validateParametersV4 } from '../model/parameters-v4.ts';
 import { buildPartV3 } from './generate-v3.ts';
+import {buildFrameBatch} from './frame-batch.ts';
 import { countedSurfaceKernel, surfaceWork, SURFACE_WORK_LIMITS } from './surface-work.ts';
 
 export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
@@ -39,6 +40,11 @@ export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
       throw new DesignError('GENERATION_BUDGET','Native batch exceeds its memory or geometry budget. Increase pitch or reduce dimensions.','pitch');
   };
   const count=()=>{if(!work)result.operations++;check();};
+  if(data.stage==='frame'){
+    if(!movement||data.items.length!==1)throw new DesignError('PROTOCOL','Expected one frame request.');
+    await buildFrameBatch(kernel,movement,data.items[0],result,check);
+    return result;
+  }
   if(data.stage==='step') {
     const solids: Shape3D[]=[];
     try {

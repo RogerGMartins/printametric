@@ -1,6 +1,7 @@
 # Wall art 07 — pocketed mounting frame
 
-Status: **DRAFT for user review; mounting is a proposed scope expansion.**
+Status: **Approved 2026-12-23 for CAD evaluation.** Physical qualification remains separate.
+[Plan revision 1](../plans/wall-art-frame.md) · [Tasks](../tasks/wall-art-frame.md)
 Depends on [06](wall-art-projects.md), uses the bed contract in
 [08](wall-art-print-kit.md). Authority: [C1–C4](wall-art.md).
 Acceptance prefix: `WA-FRAME`. Proposed model schema/generator: `6/5`.
@@ -18,11 +19,7 @@ frame map, separate weight and a fit coupon. Excluded: universal wall-load claim
 automatic hardware printing, an invented universal screw, automatic adhesive choice,
 board/template attachment and untested snap fits. Numerical choices are proposals.
 
-**Blocking before this phase's implementation approval:** choose decorative-part
-retention, tile-to-tile restraint and wall attachment. The default proposal is a
-clearance locating pocket, not a friction lock. It requires a reviewed retention
-method. A dry pocket preview is not a finished mounting system. Resolve these
-decisions in the technical plan; do not silently fill them with generic guarantees.
+The user approved decisions A–D: bonded plinths, tiles bonded to a common rigid carrier, front screws with measured seats and a separate coupon procedure. No physical profile or installation claim is approved.
 
 ## Parameter contract
 

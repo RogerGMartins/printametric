@@ -22,7 +22,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Includes cold browser installation and both native/browser suites on Windows.
     # Per-test deadlines and application generation limits remain separate.
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:

@@ -2,7 +2,7 @@
  * cancelled job returns no candidate and never releases the previous design. */
 import { DesignError } from '../model/budget.ts';
 import { LIMITS_V2, validateParametersV2, checkLayoutBudget } from '../model/validation-v2.ts';
-import { definitionDigest } from '../model/definition.ts';
+import { definitionDigest,type FrameDesign } from '../model/definition.ts';
 import { surfaceParameters, validateParametersV4 } from '../model/parameters-v4.ts';
 import { enumerateCells } from './layouts/cells.ts';
 import { clearancePairs, movementPairs } from './clearance.ts';
@@ -14,7 +14,7 @@ import { SURFACE_WORK_LIMITS } from './surface-work.ts';
 import type { BaseContour, ExcludedContour } from './layout-metadata.ts';
 import type { ArchivedPart, BatchPort, BatchRequest, BatchResult, LayoutSnapshot } from './batch-protocol.ts';
 
-export type LayoutProgress={stage:'initialize'|'partition'|'parts'|'clearance';completed:number;total:number};
+export type LayoutProgress={stage:'initialize'|'partition'|'parts'|'clearance'|'frame';completed:number;total:number};
 export const NATIVE_BATCH_RESERVATION=Math.floor(LIMITS_V2.memoryBytes/6);
 const footprintKeys=['width','height','outline','layout','pitch','gap','seed','straightBoundary'] as const;
 export const sameFootprint=(a:Pick<ParametersV2,typeof footprintKeys[number]>,b:Pick<ParametersV2,typeof footprintKeys[number]>)=>footprintKeys.every(key=>a[key]===b[key]);
@@ -28,7 +28,7 @@ export interface LayoutHost {
 }
 
 export async function generateLayout(value: unknown, revision: number, accepted: LayoutSnapshot | null,
-  host: LayoutHost, signal: AbortSignal, generatorVersion: 2 | 3 | 4 = 2): Promise<LayoutSnapshot> {
+  host: LayoutHost, signal: AbortSignal, generatorVersion: 2 | 3 | 4 = 2,design?:FrameDesign): Promise<LayoutSnapshot> {
   if(generatorVersion!==2&&generatorVersion!==3&&generatorVersion!==4)throw new DesignError('VERSION','Unsupported layout generator.');
   const movement=generatorVersion===4?validateParametersV4(value):null;
   const surface=movement?surfaceParameters(movement):generatorVersion===3?validateParametersV3(value):null;
@@ -123,16 +123,23 @@ export async function generateLayout(value: unknown, revision: number, accepted:
       if(chunk.length===workers*32){await run('clearance',chunk,()=>{});chunk.length=0;}
     }
     if(chunk.length)await run('clearance',chunk,()=>{});
+    let frame:LayoutSnapshot['frame'];
+    if(design?.frame.frameEnabled){
+      await run('frame',[{frame:design.frame,bed:design.bed,bases,parts}],result=>{
+        frame=result.frame;retainedBytes+=result.retainedBytes;
+      });
+      if(!frame?.parts.length||frame.parts.length!==frame.tiles.length)throw new DesignError('PROTOCOL','Missing native frame tiles.');
+    }
     const bounds={min:[Infinity,Infinity,Infinity] as [number,number,number],max:[-Infinity,-Infinity,-Infinity] as [number,number,number]};
     let meshBytes=0;
-    for(const item of parts){
+    for(const item of frame?[...parts,...frame.parts]:parts){
       for(let axis=0;axis<3;axis++){bounds.min[axis]=Math.min(bounds.min[axis]!,item.assemblyBounds.min[axis]!);bounds.max[axis]=Math.max(bounds.max[axis]!,item.assemblyBounds.max[axis]!);}
       meshBytes+=item.part.mesh.positions.byteLength+item.part.mesh.indices.byteLength;
     }
     const exclusionKey=excluded.length?Array.from(new Uint8Array(await abortable(crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(excluded))),job.signal)),v=>v.toString(16).padStart(2,'0')).join(''):'';
     check();
-    return {parameters,generatorVersion,bases,excluded,parts,exclusionKey,partitionBytes,retainedBytes,
-      result:{revision,digest:definitionDigest(movement?{modelSchemaVersion:4,generatorVersion:4,parameters:movement}:surface?{modelSchemaVersion:3,generatorVersion:3,parameters:surface}:{modelSchemaVersion:2,generatorVersion:2,parameters:layoutParameters}),units:'mm',parts:parts.map(item=>item.part),bounds,
+    return {parameters,generatorVersion,bases,excluded,parts,exclusionKey,partitionBytes,retainedBytes,...(frame?{frame}:{}),
+      result:{revision,digest:definitionDigest(design??(movement?{modelSchemaVersion:4,generatorVersion:4,parameters:movement}:surface?{modelSchemaVersion:3,generatorVersion:3,parameters:surface}:{modelSchemaVersion:2,generatorVersion:2,parameters:layoutParameters})),units:'mm',parts:parts.map(item=>item.part),bounds,
         diagnostics:excluded.length?[`${excluded.length} fragments excluded. Review the numbered plan before export.`]:[],
         budget:{triangles,meshBytes,wasmBytes,elapsedMs:performance.now()-started}}};
   }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);job.abort();}
