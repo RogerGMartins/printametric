@@ -10,8 +10,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
-  // Avoid simultaneous CAD startups on the Windows CI runner.
-  workers: process.env.CI && process.platform === 'win32' ? 1 : 2,
+  // Avoid simultaneous CAD startups on shared CI runners.
+  workers: process.env.CI ? 1 : 2,
   timeout: 30_000,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
