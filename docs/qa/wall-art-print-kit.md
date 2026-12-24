@@ -1,0 +1,18 @@
+# Portable print kit — WA-KIT
+
+2026-12-24, Windows, working tree based on `ae16d12`. [Plan](../plans/wall-art-print-kit.md) · [Guide](../guides/print-kit.md).
+
+- AC-1–3/10: `node --test tests/wall-art-print-kit.test.mjs` passed eight checks across the kit. Includes retained constraints, asymmetric rotation, overhang, height, 200/201 plates, candidate exhaustion, corrupt payload rejection and the packaging working-set estimate.
+- AC-4/5: `tests/support/kit-reader.mjs` compared the four-part independent STEP import with 3MF object placements and STL bounds. OrcaSlicer imported the 3MF plate with arrangement disabled and exported four STLs. The 16 selection masks include rejection of evaluation frames. No production frame qualification.
+- AC-6/7/8/9/11: development keyboard test passed at 320 px with real files, standalone PDFs, simulated stage holds, injected sheet failure, retry after changing orientation and previous revision labels (`artifacts/kit-test4.log`). Node checks include A4/Letter, seam, 256-page limit and separate sheet fallback. Real 200% zoom: both routes fit 626 CSS px (`artifacts/kit-Assembly.png`).
+- AC-10: headed production Chromium, 100-part starter, five plates, STL with combined PDF and project. Check fit to ready, including serialization: five fresh contexts 2.07–2.56 s, 20 warm runs p95 2.050 s (`artifacts/kit-profile.log`, before stage messaging and memory guard). This does not qualify ten plates, twenty pages or peak memory. The guard estimates six payload copies plus 128 MiB overhead and can reject before the ZIP ceiling.
+
+Windows full gate: `CI=true` in the child environment, `npm.cmd run check:awake`, default affinity, one browser worker. All 231 Node and 110 browser tests passed (`artifacts/kit-complete.log`), including the 100 mm digital reference and printer reconfirmation. A separate single-worker browser run also passed all 110. Earlier runs exposed an obsolete Help assertion and a shared layout selector, both fixed. Intermittent native and development startup timeouts occurred on other runs; deadlines stayed unchanged.
+
+AC-10 target (`artifacts/kit-target.log`): headed production Chromium, first catalogue recipe with points removed, 700 × 700 mm, pitch 70, bed 360 × 150, Letter, STL, project and combined PDF. Reopened the last archive of each session and checked 100 parts, 10 plates and 20 pages. From Check fit through ready after CAD: five cold starts 1.500–1.593 s; 20 warm runs p95 1.977 s. Five keyboard Stop preparation actions to visible acknowledgement took 101–119 ms (rounded). Stage-specific Stop ZIP is functionally tested, not timed.
+
+Packaging stress (`artifacts/kit-peak.mjs`): isolated Node process, 4,000 synthetic references and 200 payloads of 555,000 bytes. ZIP creation and verification finished by process time 1.11 s, ZIP 111,370,350 bytes. Windows peak working set observed at 10 ms intervals: 589,516,800 bytes (562.2 MiB). The 560,000-byte variant reported the memory limit. This measures packaging with synthetic bytes, not CAD capacity or maximum combined browser memory.
+
+The same synthetic fixture in the production archive worker (`artifacts/kit-browser-peak.mjs`) returned 111,370,350 bytes in 886 ms. Windows peak working sets summed across the three stable Chromium renderer PIDs were 641,363,968 bytes, below 768 MiB. The host page transferred the input buffers to the worker. This isolates the packaging stage from the separate CAD budget. It does not establish a worst case for all PDF content or total browser memory.
+
+Physical scale and assistive technology remain unverified. No hardware print performed.

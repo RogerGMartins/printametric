@@ -4,6 +4,8 @@ Search by feature or topic. Read only the relevant section.
 
 - [Runtime and setup](development.md)
 - [Evaluate a frame](frame.md)
+- [Prepare a print kit](print-kit.md)
+- [Use a local outline or image](local-assets.md)
 - [Application checks and debugging](debugging.md)
 - [Browser regression runner](browser-testing.md)
 - [Wall-art usage and debugging](geometry-testing.md)

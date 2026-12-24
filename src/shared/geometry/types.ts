@@ -10,6 +10,7 @@ export interface Part {
   volume: number;
   meshVolume?: number;
   surfaceMean?: number;
+  imageMean?: {r:number;g:number;b:number;alpha:number};
   material?: {slot:number; colour:string; label:string};
   mesh: Mesh;
 }

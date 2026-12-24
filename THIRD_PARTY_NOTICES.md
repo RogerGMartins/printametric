@@ -20,6 +20,11 @@ builds use the checked-in files and require no external license service.
 | Replicad | 1.2.0 | replicad.txt (MIT) |
 | replicad-opencascadejs | 1.1.0 | replicad-opencascadejs.txt (LGPL-2.1-only) |
 | fflate | 0.8.3 | fflate.txt (MIT) |
+| @noble/hashes | 2.5.1 | noble-hashes.txt |
+| jpeg-js | 0.4.4 | jpeg-js.txt; decoder Copyright 2011 notmasteryet, Apache-2.0 (apache-2.0.txt) |
+| pdf-lib | 1.17.1 | pdf-lib.txt |
+| @pdf-lib/standard-fonts / @pdf-lib/upng | 1.0.0 / 1.0.1 | standard-fonts.txt / upng.txt |
+| pako / tslib | 1.0.11 / 1.14.1 | pako.txt / tslib.txt |
 
 The root package-lock.json pins the transitive versions. Their supplied texts are
 scheduler.txt, zustand.txt, react-use-measure.txt, suspend-react.txt, its-fine.txt,

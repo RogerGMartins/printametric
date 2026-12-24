@@ -4,17 +4,24 @@ import { DesignError } from '../../model/budget.ts';
 import { validateParametersV2, LIMITS_V2 } from '../../model/validation-v2.ts';
 import { enumerateCells, usesWholeCells, type Cell } from './cells.ts';
 import { nativeCell, nativeOutline } from './outlines.ts';
+import { importedOutline } from './imported.ts';
+import type { OutlineAsset } from '../../assets/outline.ts';
 import { drawingComponents, insetComponent } from './clip.ts';
 import { classifySpan } from './span.ts';
 import type { BaseContour, ExcludedContour } from '../layout-metadata.ts';
 import type { ParametersV2 } from '../../model/parameters-v2.ts';
 
-export function partitionCell(kernel: Kernel, p: ParametersV2, cell: Cell): { bases: BaseContour[]; excluded: ExcludedContour[] } {
+export function partitionCell(kernel: Kernel, p: ParametersV2, cell: Cell, custom?: {asset:OutlineAsset;fit:'contain'|'stretch'}): { bases: BaseContour[]; excluded: ExcludedContour[] } {
   const bases: BaseContour[] = [], excluded: ExcludedContour[] = [];
-  if (usesWholeCells(p) && (Math.abs(cell.center[0]) > p.width/2 || Math.abs(cell.center[1]) > p.height/2)) return { bases, excluded };
-  const source = nativeCell(cell), outline = nativeOutline(p);
-  const clipped = drawingComponents(usesWholeCells(p) ? source : source.intersect(outline));
+  const whole=!custom && usesWholeCells(p);
+  if (whole && (Math.abs(cell.center[0]) > p.width/2 || Math.abs(cell.center[1]) > p.height/2)) return { bases, excluded };
+  const source = nativeCell(cell);
+  let outline:ReturnType<typeof nativeOutline>|undefined, imported:ReturnType<typeof importedOutline>|undefined;
+  let clipped:ReturnType<typeof drawingComponents>=[];
   try {
+    if(custom)imported=importedOutline(custom.asset,p.width,p.height,custom.fit);
+    else outline=nativeOutline(p);
+    clipped=drawingComponents(whole ? source : source.intersect(imported?.drawing??outline!));
     for (const [componentIndex, component] of clipped.entries()) {
       const prefix = `wa-g2-${cell.key}:c${componentIndex}`;
       const inset = insetComponent(kernel, component, p.gap/2);
@@ -32,14 +39,14 @@ export function partitionCell(kernel: Kernel, p: ParametersV2, cell: Cell): { ba
           if (span.below) {
             excluded.push({ id, cellKey: cell.key, centroid: base.centroid, area: base.area, reason: 'span', paths: base.paths }); continue;
           }
-          bases.push({ id, cellKey: cell.key, mapNumber: 0, centroid: base.centroid, area: base.area,
+          bases.push({ id, ...(custom?{imported:true as const}:{}), cellKey: cell.key, mapNumber: 0, centroid: base.centroid, area: base.area,
             nativeContour: base.contour, nativeFace: base.face.serialize(), paths: base.paths, span: { lower: span.lower, upper: span.upper, neck: span.neck } });
         }
       } finally { for (const base of inset) base.face.delete(); }
     }
   } finally {
     for (const component of clipped) component.face.delete();
-    source.blueprint.delete(); outline.blueprint.delete();
+    source.blueprint.delete(); outline?.blueprint.delete(); imported?.delete();
   }
   return { bases, excluded };
 }

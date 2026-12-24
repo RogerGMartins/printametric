@@ -4,6 +4,9 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 const directory = new URL('../public/licenses/', import.meta.url);
 await mkdir(directory, { recursive: true });
 const local = {
+  'noble-hashes':'@noble/hashes/LICENSE',
+  'pdf-lib':'pdf-lib/LICENSE.md', 'standard-fonts':'@pdf-lib/standard-fonts/LICENSE.md',
+  upng:'@pdf-lib/upng/LICENSE', pako:'pako/LICENSE', tslib:'tslib/LICENSE.txt',
   react: 'react/LICENSE', 'react-dom': 'react-dom/LICENSE', scheduler: 'scheduler/LICENSE',
   three: 'three/LICENSE',
   replicad: 'replicad/LICENSE', 'replicad-opencascadejs': 'replicad-opencascadejs/LICENSE',

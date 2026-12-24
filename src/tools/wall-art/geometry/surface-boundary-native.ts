@@ -21,11 +21,12 @@ import type { BaseContour } from './layout-metadata.ts';
 import type { XY } from './layouts/cells.ts';
 import type { SpiralCenter } from './spiral-center.ts';
 
-export type BoundarySurfaceOptions = { width?: number; origin?: XY; footprint?: BaseContour; displacement?: XY;
+import type {ImageField} from './image-moments.ts';
+export type BoundarySurfaceOptions = { image?:ImageField; width?: number; origin?: XY; footprint?: BaseContour; displacement?: XY;
   ring?: number; resolveReach?: (height: number) => XY;
   progress?: (stage: string) => void; boundaryReduction?: boolean; spiralCenter?: SpiralCenter; charge?: (count: number) => void };
 export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 47.5, origin = [0, 0], footprint,
-  progress = () => {}, boundaryReduction = true, spiralCenter = 'linear', charge, displacement = [0,0], ring=0, resolveReach }: BoundarySurfaceOptions = {}) {
+  progress = () => {}, boundaryReduction = true, spiralCenter = 'linear', charge, displacement = [0,0], ring=0, resolveReach,image }: BoundarySurfaceOptions = {}) {
   const parameters = validateParametersV3(input);
   if (parameters.planarTops) throw Error('Planar tops require the constrained plane builder.');
   if (!Number.isFinite(width) || width <= 0 || width > 2000 || origin.length !== 2 || !origin.every(Number.isFinite)) throw Error('Invalid boundary fixture dimensions.');
@@ -61,11 +62,11 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
       baseFace = square(width / 2); topFace = square(width * parameters.topRatio / 2);
     }
     const mean = !parameters.stepBlend && !footprint?.id?.startsWith('wa-g4-') ? { mean: 0, error: 0 } : footprint
-      ? nativeFootprintMoments(kernel, footprint, parameters, { anchor: origin, spiralCenter, ...(charge ? { charge } : {}) })
+      ? nativeFootprintMoments(kernel, footprint, parameters, { image,anchor: origin, spiralCenter, ...(charge ? { charge } : {}) })
       : rectangleSurfaceMoments(parameters, { minX: origin[0] - width / 2, maxX: origin[0] + width / 2,
         minY: origin[1] - width / 2, maxY: origin[1] + width / 2 }, spiralCenter);
     if (resolveReach) {
-      const h = createSurfaceField(parameters,spiralCenter).evaluate(...origin);
+      const h = image?image(...origin).height:createSurfaceField(parameters,spiralCenter).evaluate(...origin);
       const blended = parameters.stepBlend*mean.mean+(1-parameters.stepBlend)*h;
       displacement = resolveReach(parameters.minimumRelief+parameters.depth*Math.min(1,blended+ring));
     }
@@ -73,7 +74,14 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
     if (!Number.isFinite(reach)) throw Error('Invalid top displacement.');
     const box = own(topFace.boundingBox), half = width * parameters.topRatio / 2;
     const [min, max] = footprint ? box.bounds : [[origin[0] - half, origin[1] - half], [origin[0] + half, origin[1] + half]] as const;
-    const patches = createBoundaryPatches({ ...parameters, stepBlend: 0 }, { minX: min[0] - .00001, maxX: max[0] + .00001, minY: min[1] - .00001, maxY: max[1] + .00001 }, spiralCenter, !!footprint, charge);
+    // Degree-one splines interpolate the saved bilinear field exactly at pixel knots.
+    function axis(cuts:number[],lo:number,hi:number){
+      if(lo<cuts[0]!&&hi>cuts[0]!||lo<cuts.at(-1)!&&hi>cuts.at(-1)!)throw Error('A curved top crosses the image border. Use Cover or planar tops.');
+      return [lo,...cuts.filter(v=>v>lo&&v<hi),hi];
+    }
+    const xs=image?axis(image.xs,min[0]-.00001,max[0]+.00001):[],ys=image?axis(image.ys,min[1]-.00001,max[1]+.00001):[];
+    if(image)charge?.(xs.length*ys.length);
+    const patches = image?[{id:'image',physicalHeightErrorMm:0,degreeU:1,degreeV:1,poles:xs.flatMap(x=>ys.flatMap(y=>[x,y,baseline+parameters.depth*image(x,y).height]))}]:createBoundaryPatches({ ...parameters, stepBlend: 0 }, { minX: min[0] - .00001, maxX: max[0] + .00001, minY: min[1] - .00001, maxY: max[1] + .00001 }, spiralCenter, !!footprint, charge);
     const physicalHeightErrorMm = (1 - parameters.stepBlend) * Math.max(...patches.map(p => p.physicalHeightErrorMm)) + parameters.depth * parameters.stepBlend * mean.error;
     if (physicalHeightErrorMm > .0002) throw Error('Blended surface exceeds the existing height-error allocation.');
     // Analytic [0,1] bounds can be tighter than high-degree control hulls.
@@ -85,15 +93,16 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
     let slopeX = 0, slopeY = 0, minimumHeight = Infinity;
     for (const patch of patches) {
       progress(`top-patch-${patch.id}`);
-      const net = own(new kernel.NCollection_Array2_gp_Pnt(1, patch.degreeU + 1, 1, patch.degreeV + 1));
-      for (let i = 0; i <= patch.degreeU; i++) for (let j = 0; j <= patch.degreeV; j++) {
-        const offset = 3 * (i * (patch.degreeV + 1) + j), xyz = patch.poles.slice(offset, offset + 3);
+      const nu=xs.length||patch.degreeU+1,nv=ys.length||patch.degreeV+1;
+      const net = own(new kernel.NCollection_Array2_gp_Pnt(1, nu, 1, nv));
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+        const offset = 3 * (i * nv + j), xyz = patch.poles.slice(offset, offset + 3);
         const height = baseline + parameters.depth * parameters.stepBlend * mean.mean + (1 - parameters.stepBlend) * (xyz[2]! - baseline) + parameters.depth*ring;
         if (ring && height+physicalHeightErrorMm>baseline+parameters.depth) throw Error('Cannot certify the ring height on this curved surface. Reduce depth variation or disable Calm ring.');
         if (reach) {
           // Adjacent Bernstein poles bound the derivatives over the entire patch.
           minimumHeight = Math.min(minimumHeight, height - baseZ);
-          const previous = offset - 3 * (patch.degreeV + 1);
+          const previous = offset - 3 * nv;
           if (i) slopeX = Math.max(slopeX, Math.abs((xyz[2]! - patch.poles[previous+2]!) / (xyz[0]! - patch.poles[previous]!)));
           if (j) slopeY = Math.max(slopeY, Math.abs((xyz[2]! - patch.poles[offset-1]!) / (xyz[1]! - patch.poles[offset-2]!)));
         }
@@ -101,7 +110,8 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
         const point = new kernel.gp_Pnt(xyz[0]!, xyz[1]!, height);
         try { net.SetValue(i + 1, j + 1, point); } finally { point.delete(); }
       }
-      const [u, um] = knots([0, 1], [patch.degreeU + 1, patch.degreeU + 1]), [v, vm] = knots([0, 1], [patch.degreeV + 1, patch.degreeV + 1]);
+      const spline=(values:number[],degree:number)=>image?knots(values,values.map((_,i)=>i===0||i===values.length-1?2:1)):knots([0,1],[degree+1,degree+1]);
+      const [u, um] = spline(xs,patch.degreeU), [v, vm] = spline(ys,patch.degreeV);
       const surface = own(new kernel.Geom_BSplineSurface(net, u, v, um, vm, patch.degreeU, patch.degreeV, false, false));
       const clipped = own(nativeBoolean(kernel, 'common', face(surface), clip));
       for (const item of clipped.faces) topFaces.push(own(item));

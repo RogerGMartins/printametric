@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { bootstrapFoundation } from './bootstrap';
-import { FOUNDATION_AVAILABILITY, WORKSPACE_VIEWS } from './content';
+import { WORKSPACE_VIEWS } from './content';
+import {usePrintKit} from '../tools/wall-art/editor/PrintKit';
 import { VIEW_TITLES } from './navigation';
 import type { NavigationUpdate } from './navigation';
 import { transitionFoundation, validatePreference } from './state';
@@ -32,6 +33,7 @@ export function App({ initialState, initialSystemScheme, navigation }: AppProps)
   const { preferences, fieldErrors, navigationNotice, storageNotice } = state;
   const scheme = effectiveScheme(preferences.themePreference, systemScheme);
   const designView = preferences.view === 'design';
+  const kit=usePrintKit(wallArt,preferences.view);
   const model = wallArt.snapshot.accepted?.result;
   useLayoutEffect(() => {
     if (preferences.settingsOpen && modelFocus.current) {
@@ -103,9 +105,9 @@ export function App({ initialState, initialSystemScheme, navigation }: AppProps)
         <main id="workspace" ref={main} tabIndex={-1}>
           <Workspace content={WALL_ART_CONTENT[preferences.view]} preferences={preferences} errors={fieldErrors} onChange={changePreference}
             {...(designView ? { preview: <WallArtWorkspacePreview editor={wallArt} />, previewStatus: model ? `Preview · ${model.parts.length} parts · mm` : 'Preview · Preparing model',
-              controls: <WallArtControls editor={wallArt} />, summaries: model ? { Dimensions: model.bounds.max.map((value, index) => Number((value - model.bounds.min[index]!).toFixed(3))).join(' × ') + ' mm', Parts: String(model.parts.length), Plates: 'Not available' } : {} } : {})}
+              controls: <><WallArtControls editor={wallArt} />{kit.controls}</>, summaries: model ? { Dimensions: model.bounds.max.map((value, index) => Number((value - model.bounds.min[index]!).toFixed(3))).join(' × ') + ' mm', Parts: String(model.parts.length), Plates: String(kit.count??'Not available') } : {} } : {controls:kit.controls,preview:kit.preview,previewStatus:kit.count?`${kit.count} plates · mm`:'Check fit in Workspace settings',summaries:kit.count?{Plates:String(kit.count)}:{}})}
             title={WORKSPACE_VIEWS.find(view => view.id === preferences.view)?.label ?? 'Design'} headingRef={heading}
-            availability={designView ? 'Wall-art surfaces, CAD generation, JSON designs, and assembled STEP/STL/3MF exports are available. Packing and assembly guidance are not available.' : FOUNDATION_AVAILABILITY} notices={<>
+            availability="Confirm printer limits and check fit to review plates and assembly." notices={<>
             {designView && <WallArtNotice editor={wallArt} review={field => { modelFocus.current = field?`wall-art-${field}`:'wall-art-controls-title'; changePreference('settingsOpen', true); }} />}
             {navigationNotice && <section className="notice"><h2>View notice</h2><p>{navigationNotice}</p></section>}
             {storageNotice && <section className="notice"><h2>Theme notice</h2><p id="theme-notice">{THEME_NOTICES[storageNotice]}</p>

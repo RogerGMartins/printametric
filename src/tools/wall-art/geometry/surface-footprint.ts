@@ -8,6 +8,7 @@ import type { XY } from './layouts/cells.ts';
 import { nativeTranslate } from './native-operations.ts';
 import { nativeResources, type OwnNative } from './native-resources.ts';
 import { contourSurfaceMoments } from './surface-contour-moments.ts';
+import { imageMoments,type ImageField } from './image-moments.ts';
 import { fitContourPlane } from './surface-contour-plane.ts';
 import { validateParametersV3 } from '../model/validation-v3.ts';
 import type { SpiralCenter } from './spiral-center.ts';
@@ -70,10 +71,10 @@ export function prepareFootprint(kernel: Kernel, base: BaseContour, own: OwnNati
     local = own(sketch.face());
   }
   const wires = local.wires.map(own);
-  if (wires.length !== 1) throw Error('Flat footprint requires one simple native boundary.');
+  if (containment && wires.length > 1) throw Error('Taper cannot preserve an interior hole. Set the top ratio to 100%.');
   const curves: Geom_BSplineCurve[] = [], spans: { points: XY[]; weights: number[]; direction: 1 | -1 }[] = [];
   let sign: number | undefined, radius = 0, boundaryPoles = 0;
-  for (const edge of wires[0]!.edges.map(own)) {
+  for (const wire of wires) for (const edge of wire.edges.map(own)) {
     const envelope = own(kernel.BRep_Tool.Curve(edge.wrapped));
     const trimmed = own(new kernel.Geom_TrimmedCurve(envelope.returnValue, envelope.First, envelope.Last, true, true));
     const curve = own(kernel.GeomConvert.CurveToBSplineCurve(trimmed));
@@ -107,7 +108,7 @@ export function prepareFootprint(kernel: Kernel, base: BaseContour, own: OwnNati
 /** Area moments do not approve a contour for tapering. Anchors and ratios select
  * the actual integration domain; coefficients use that same anchor. */
 export function nativeFootprintMoments(kernel: Kernel, base: BaseContour, input: unknown,
-  options: { ratio?: number; anchor?: XY; plane?: boolean; tolerance?: number; spiralCenter?: SpiralCenter; charge?: (count: number) => void } = {}) {
+  options: { image?:ImageField|undefined;ratio?: number; anchor?: XY; plane?: boolean; tolerance?: number; spiralCenter?: SpiralCenter; charge?: (count: number) => void } = {}) {
   const p = validateParametersV3(input), scope = nativeResources();
   try {
     const prepared = prepareFootprint(kernel, base, scope.own, false), ratio = options.ratio ?? 1;
@@ -115,7 +116,8 @@ export function nativeFootprintMoments(kernel: Kernel, base: BaseContour, input:
     const anchor = options.anchor ?? base.centroid;
     if (anchor.length !== 2 || anchor.some(v => !Number.isFinite(v) || Math.abs(v) > 4000)) throw Error('Invalid moment anchor.');
     const spans = prepared.spans.map(s => ({ ...s, points: s.points.map((point): XY => [anchor[0] + ratio * (point[0] - anchor[0]), anchor[1] + ratio * (point[1] - anchor[1])]) }));
-    const moments = contourSurfaceMoments(p, spans, anchor, options.plane ? Math.min(1e-8, options.tolerance ?? Infinity) : options.tolerance, options.spiralCenter ?? 'linear', options.charge);
+    const geometric = contourSurfaceMoments(options.image?.relief?{...p,family:'wave',density:1}:p, spans, anchor, options.plane ? Math.min(1e-8, options.tolerance ?? Infinity) : options.tolerance, options.spiralCenter ?? 'linear', options.charge);
+    const moments=options.image?imageMoments(options.image,spans,anchor,geometric,options.charge):{...geometric,imageMean:undefined};
     let lengthBound = 0;
     for (const span of prepared.spans) {
       const n = span.points.length - 1, maxW = Math.max(...span.weights), w = span.weights.map(v => v / maxW), minW = Math.min(...w);

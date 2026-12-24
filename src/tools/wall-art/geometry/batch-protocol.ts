@@ -12,18 +12,21 @@ import type { Identification } from './engraving.ts';
 import type {FrameDesign} from '../model/definition.ts';
 import type {tileFrame} from './frame-tiles.ts';
 
-export type FrameJob=Pick<FrameDesign,'frame'|'bed'> & {bases:BaseContour[];parts:ArchivedPart[]};
+export type CustomOutline={asset:import('../assets/outline.ts').OutlineAsset;fit:'contain'|'stretch'};
+export type FrameJob=Pick<FrameDesign,'frame'|'bed'> & {bases:BaseContour[];parts:ArchivedPart[];custom?:CustomOutline};
 export type FrameResult={tiles:Omit<ReturnType<typeof tileFrame>['tiles'][number],'solid'>[];
   centers:number[][];exceptions:string[];boss:number;parts:ArchivedPart[];coupon:ArchivedPart[]};
 
 export interface ArchivedPart {
+  printAngle?:number;
   movement?: NonNullable<ReturnType<typeof buildPartV3>['movement']>;
   part: Part; snapshot: NativeSnapshot; identification: Identification;
   assemblyBounds: Bounds; clearanceHull: XY[] | null;
 }
 export type BatchRequest = { parameters: ParametersV2 | ParametersV3 | ParametersV4; generatorVersion?: 2 | 3 | 4;
   operationLimit?: number; evaluationLimit?: number; module: WebAssembly.Module; reservation: number } & (
-  { stage:'frame';items:[FrameJob] } | { stage: 'partition'; items: Cell[] } | { stage: 'parts'; items: BaseContour[] } |
+  { stage:'frame';items:[FrameJob] } | { stage: 'partition'; items: Cell[];custom?:CustomOutline } | { stage: 'parts'; items: BaseContour[];
+    image?:{asset:import('../assets/image.ts').ImageAsset;settings:import('../assets/settings.ts').AssetFields['image']} } |
   { stage: 'clearance'; items: [ArchivedPart, ArchivedPart][] } | { stage: 'step'; items: ArchivedPart[] });
 export interface BatchResult {
   frame?:FrameResult;

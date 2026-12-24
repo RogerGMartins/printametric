@@ -2,7 +2,7 @@
  * cancelled job returns no candidate and never releases the previous design. */
 import { DesignError } from '../model/budget.ts';
 import { LIMITS_V2, validateParametersV2, checkLayoutBudget } from '../model/validation-v2.ts';
-import { definitionDigest,type FrameDesign } from '../model/definition.ts';
+import { definitionDigest,type FrameDesign,type AssetDesign } from '../model/definition.ts';
 import { surfaceParameters, validateParametersV4 } from '../model/parameters-v4.ts';
 import { enumerateCells } from './layouts/cells.ts';
 import { clearancePairs, movementPairs } from './clearance.ts';
@@ -28,14 +28,18 @@ export interface LayoutHost {
 }
 
 export async function generateLayout(value: unknown, revision: number, accepted: LayoutSnapshot | null,
-  host: LayoutHost, signal: AbortSignal, generatorVersion: 2 | 3 | 4 = 2,design?:FrameDesign): Promise<LayoutSnapshot> {
+  host: LayoutHost, signal: AbortSignal, generatorVersion: 2 | 3 | 4 = 2,design?:FrameDesign|AssetDesign): Promise<LayoutSnapshot> {
   if(generatorVersion!==2&&generatorVersion!==3&&generatorVersion!==4)throw new DesignError('VERSION','Unsupported layout generator.');
   const movement=generatorVersion===4?validateParametersV4(value):null;
   const surface=movement?surfaceParameters(movement):generatorVersion===3?validateParametersV3(value):null;
   const parameters=movement??surface??validateParametersV2(value),layoutParameters=surface?layoutParametersV3(surface):validateParametersV2(value);
   if(!Number.isSafeInteger(revision)||revision<1)throw new DesignError('PROTOCOL','Invalid model revision.');
   // Pure enumeration rejects excessive cell/contour work before any native heap.
-  const reuse=Boolean(accepted&&sameFootprint(accepted.parameters,parameters)&&!(generatorVersion===2&&(accepted.generatorVersion??2)>2));
+  const outline=design?.generatorVersion===6&&design.outlineAssetId?design.assets[design.outlineAssetId]:undefined;
+  const grid=design?.generatorVersion===6&&design.imageAssetId?design.assets[design.imageAssetId]:undefined;
+  const image=grid?.kind==='image'&&design?.generatorVersion===6?{asset:grid,settings:design.image}:undefined;
+  const custom=outline?.kind==='outline'&&design?.generatorVersion===6?{asset:outline,fit:design.outlineFit}:undefined;
+  const reuse=Boolean(!custom&&accepted&&!accepted.bases.some(b=>b.imported)&&sameFootprint(accepted.parameters,parameters)&&!(generatorVersion===2&&(accepted.generatorVersion??2)>2));
   const cells=reuse?[]:enumerateCells(layoutParameters);
   const started=performance.now(),job=new AbortController();
   const cancel=()=>job.abort(signal.reason??new DesignError('CANCELLED','Generation cancelled.'));
@@ -77,7 +81,7 @@ export async function generateLayout(value: unknown, revision: number, accepted:
             if(surface){reservedOperations+=operationLimit;reservedEvaluations+=evaluationLimit;}
             let result:BatchResult;
             try {result=await requestBatch(host.createPort,{stage,items:items.slice(start,start+batchSize),parameters,generatorVersion,module,reservation:NATIVE_BATCH_RESERVATION,
-              ...(surface?{operationLimit,evaluationLimit}:{})} as BatchRequest,job.signal);}
+              ...(image&&stage==='parts'?{image}:{}),...(custom&&stage==='partition'?{custom}:{}),...(surface?{operationLimit,evaluationLimit}:{})} as BatchRequest,job.signal);}
             finally{if(surface){reservedOperations-=operationLimit;reservedEvaluations-=evaluationLimit;}}
             for(const key of ['operations','triangles','retainedBytes','wasmBytes'] as const)
               if(!Number.isSafeInteger(result[key])||result[key]<0)throw new DesignError('PROTOCOL','Invalid native batch accounting.');
@@ -125,7 +129,7 @@ export async function generateLayout(value: unknown, revision: number, accepted:
     if(chunk.length)await run('clearance',chunk,()=>{});
     let frame:LayoutSnapshot['frame'];
     if(design?.frame.frameEnabled){
-      await run('frame',[{frame:design.frame,bed:design.bed,bases,parts}],result=>{
+      await run('frame',[{frame:design.frame,bed:design.bed,bases,parts,...(custom?{custom}:{})}],result=>{
         frame=result.frame;retainedBytes+=result.retainedBytes;
       });
       if(!frame?.parts.length||frame.parts.length!==frame.tiles.length)throw new DesignError('PROTOCOL','Missing native frame tiles.');

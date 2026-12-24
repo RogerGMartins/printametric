@@ -15,6 +15,7 @@ import { validateParametersV3, layoutParametersV3 } from '../model/validation-v3
 import { surfaceContourIdentity } from '../model/part-identity.ts';
 import { surfaceParameters, validateParametersV4 } from '../model/parameters-v4.ts';
 import { buildPartV3 } from './generate-v3.ts';
+import {imageSampler} from '../assets/image.ts';
 import {buildFrameBatch} from './frame-batch.ts';
 import { countedSurfaceKernel, surfaceWork, SURFACE_WORK_LIMITS } from './surface-work.ts';
 
@@ -48,17 +49,25 @@ export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
   if(data.stage==='step') {
     const solids: Shape3D[]=[];
     try {
-      for(const item of data.items){solids.push(await restoreNative(kernel,item.snapshot,item.part.id));check();}
+      for(const item of data.items){
+        const angle=item.printAngle??0;
+        if(![0,90,180,270].includes(angle))throw Error('Invalid plate rotation.');
+        const solid=await restoreNative(kernel,item.snapshot,item.part.id);
+        solids.push(solid);
+        if(angle){count();solids[solids.length-1]=solid.rotate(angle,[0,0,0],[0,0,1]);}
+        check();
+      }
       result.step=await serializeSTEP(data.items.map(item=>item.part),solids);
       if(result.step.length>32*1024**2)throw new DesignError('EXPORT_BUDGET','Native STEP fragment exceeds 32 MiB.');
       result.retainedBytes=result.step.length;check();return result;
     } finally {solids.forEach(solid=>solid.delete());}
   }
   const templates=data.stage==='parts'?createGlyphTemplates(kernel,count):undefined;
+  const field=data.stage==='parts'&&data.image?imageSampler(data.image.asset,data.image.settings,p.width,p.height):undefined;
   try {
     if(data.stage==='partition')for(const cell of data.items){
       if(!work)result.operations+=20;
-      const partition=partitionCell(kernel,p,cell);
+      const partition=partitionCell(kernel,p,cell,data.custom);
       if(surface){
         partition.bases=partition.bases.map(b=>surfaceContourIdentity(b,movement?4:3));
         partition.excluded=partition.excluded.map(b=>surfaceContourIdentity(b,movement?4:3));
@@ -68,7 +77,7 @@ export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
     }
     else if(data.stage==='parts')for(const base of data.items){
       work?.beginPart();
-      const built=surface?buildPartV3(kernel,movement??surface,base,number=>work!.evaluate(number),templates):buildPartV2(kernel,p,base,count,templates);
+      const built=surface?buildPartV3(kernel,movement??surface,base,number=>work!.evaluate(number),templates,field):buildPartV2(kernel,p,base,count,templates);
       try {
         const snapshot=await archiveNative(kernel,built.solid,built.part.id);
         const {solid: _solid,...metadata}=built;

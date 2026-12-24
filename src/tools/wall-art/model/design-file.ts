@@ -6,6 +6,8 @@ import { validateDesignDefinition, validateSavedDefinition, type SavedDefinition
 import { PARAMETER_NAMES_V2 } from './parameters-v2.ts';
 import { PARAMETER_NAMES_V3 } from './parameters-v3.ts';
 import { PARAMETER_NAMES_V4 } from './parameters-v4.ts';
+import {assetKeys} from '../assets/settings.ts';
+export const assetFileBytes=16*1024*1024;
 
 const envelopeKeys = ['format', 'formatVersion', 'modelSchemaVersion', 'generatorVersion', 'seed', 'parameters'];
 const geometryKeys = PARAMETER_NAMES.filter(name => name !== 'seed');
@@ -20,8 +22,10 @@ export function validateDefinition(value: unknown): Parameters {
   return validateParameters({ ...parameters, seed: object.seed });
 }
 
-function decodeDesign(bytes: Uint8Array): unknown {
-  if (bytes.byteLength > LIMITS.fileBytes) throw new DesignError('FILE_SIZE', 'The design file exceeds 1 MiB.');
+function decodeDesign(bytes: Uint8Array,allowAssets=false): unknown {
+  if(bytes.length>assetFileBytes)throw new DesignError('FILE_SIZE','The design file exceeds 16 MiB.');
+  if(bytes.length>LIMITS.fileBytes && (!allowAssets||!/^\s*\{\s*"format"\s*:\s*"printametric-wall-art"\s*,\s*"formatVersion"\s*:\s*1\s*,\s*"modelSchemaVersion"\s*:\s*7\s*,/.test(new TextDecoder().decode(bytes.subarray(0,512)))))
+    throw new DesignError('FILE_SIZE','Only embedded asset designs can exceed 1 MiB.');
   let value: unknown;
   try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
   catch { throw new DesignError('JSON', 'The file must contain complete UTF-8 JSON.'); }
@@ -45,18 +49,20 @@ export function parseVersionedDesign(bytes: Uint8Array): DesignDefinition {
 }
 
 export function parseSavedDesign(bytes: Uint8Array): SavedDefinition {
-  const decoded=decodeDesign(bytes);
+  const decoded=decodeDesign(bytes,true);
   const schema=decoded && typeof decoded==='object' && 'modelSchemaVersion' in decoded && decoded.modelSchemaVersion;
-  const colour=schema===5||schema===6;
+  if(bytes.length>LIMITS.fileBytes&&schema!==7)throw new DesignError('FILE_SIZE','The design file exceeds 1 MiB.');
+  const colour=schema===5||schema===6||schema===7;
   if(colour&&Object.getOwnPropertyDescriptor(decoded,'generatorVersion')?.value!==schema-1)throw new DesignError('VERSION','Unsupported generator for this schema.');
-  const object = exactObject(decoded, schema===6?[...envelopeKeys,'palette','frame','bed']:colour?[...envelopeKeys,'palette']:envelopeKeys);
+  const object = exactObject(decoded, schema===6||schema===7?[...envelopeKeys,'palette','frame','bed',...(schema===7?assetKeys:[])]:colour?[...envelopeKeys,'palette']:envelopeKeys);
   if (object.format !== 'printametric-wall-art' || object.formatVersion !== 1) throw new DesignError('VERSION', 'Only wall-art format 1 is supported.');
   if (!colour && (object.modelSchemaVersion !== object.generatorVersion || ![1, 2, 3, 4].includes(object.generatorVersion as number)))
-    throw new DesignError('VERSION', 'Choose an exact supported wall-art model/generator pair: 1/1, 2/2, 3/3, 4/4, 5/4 or 6/5.');
+    throw new DesignError('VERSION', 'Choose an exact supported wall-art model/generator pair: 1/1, 2/2, 3/3, 4/4, 5/4, 6/5 or 7/6.');
   const keys = colour || object.generatorVersion === 4 ? PARAMETER_NAMES_V4 : object.generatorVersion === 3 ? PARAMETER_NAMES_V3 : object.generatorVersion === 2 ? PARAMETER_NAMES_V2 : PARAMETER_NAMES;
   const parameters = exactObject(object.parameters, keys.filter(name => name !== 'seed'));
   return validateSavedDefinition({ modelSchemaVersion: object.modelSchemaVersion, generatorVersion: object.generatorVersion,
-    parameters: { ...parameters, seed: object.seed }, ...(colour?{palette:object.palette}:{}),...(schema===6?{frame:object.frame,bed:object.bed}:{}) });
+    parameters: { ...parameters, seed: object.seed }, ...(colour?{palette:object.palette}:{}),...(schema===6||schema===7?{frame:object.frame,bed:object.bed}:{}),
+    ...(schema===7?Object.fromEntries(assetKeys.map(k=>[k,object[k]])):{}) });
 }
 
 export function serializeVersionedDesign(value: SavedDefinition): Uint8Array<ArrayBuffer> {
@@ -70,7 +76,8 @@ export function serializeVersionedDesign(value: SavedDefinition): Uint8Array<Arr
   const { seed, ...parameters } = definition.parameters;
   return new TextEncoder().encode(JSON.stringify({ format: 'printametric-wall-art', formatVersion: 1,
     modelSchemaVersion: definition.modelSchemaVersion, generatorVersion: definition.generatorVersion, seed, parameters,
-    ...('palette' in definition?{palette:definition.palette}:{}),...('frame' in definition?{frame:definition.frame,bed:definition.bed}:{}) }, null, 2) + '\n');
+    ...('palette' in definition?{palette:definition.palette}:{}),...('frame' in definition?{frame:definition.frame,bed:definition.bed}:{}),
+    ...('assets' in definition?Object.fromEntries(assetKeys.map(k=>[k,definition[k]])):{}) }, null, 2) + '\n');
 }
 
 export function serializeDesign(value: Parameters): Uint8Array<ArrayBuffer> {

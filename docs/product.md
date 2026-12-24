@@ -8,6 +8,9 @@ downloadable print kit. The owner will self-host the official service and may
 monetize it through ads or paid features. Local personal use remains possible.
 The source is public under a restrictive personal-use license, not open source.
 
+The [portable print kit](guides/print-kit.md) prepares decorative parts locally. Makers confirm printer limits and review the result in a slicer.
+Makers can [import local assets](guides/local-assets.md) for outlines, relief and palette matching. The complete project retains the normalized source for offline edits.
+
 ## MVP delivery order
 
 Follow the [MVP roadmap and checklist](mvp-roadmap.md): define and build the

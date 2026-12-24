@@ -1,6 +1,6 @@
 # Wall art 09 — imported outlines and image fields
 
-Status: **DRAFT for user review; later sequenced functionality, not an omission.**
+Status: **Approved 2026-12-24**, including decisions A–D in [plan revision 1](../plans/wall-art-assets.md) · [Tasks](../tasks/wall-art-assets.md).
 Depends on [08](wall-art-print-kit.md). Authority: [C1–C4](wall-art.md).
 Acceptance prefix: `WA-ASSET`. Proposed schema/generator: `7/6`.
 
@@ -193,8 +193,8 @@ approve inert parser/decoder boundaries, normalized payload version, curve reten
 and deterministic resampling; no server requirement. README: supported formats,
 fill/crop/alpha semantics and complete-file sharing. Development: malicious-input,
 normalization and native-CAD fixtures. Root LICENSE unchanged; parser/decoder notices
-and original fixture rights reviewed. Blocking before this phase's plan approval:
-exact schema/filter, source colour-mode support and native concave/hole loft rules.
+and original fixture rights reviewed. The approved plan resolves the exact schema/filter,
+source colour-mode support and native concave/hole loft rules.
 
 ## Implementation steps and handoff
 

@@ -64,6 +64,36 @@ export function insetComponent(kernel: Kernel, source: PlanarComponent, distance
 /** Positive distances expand a contour. Keep the oriented face on curved offsets. */
 export function offsetComponent(kernel: Kernel, source: PlanarComponent, delta: number): PlanarComponent[] {
   if (!Number.isFinite(delta) || !delta) throw new DesignError('PARAMETER','Expected a nonzero offset.');
+  const holes=source.face.clone().innerWires();
+  if(holes.length){
+    // OCCT's compound offset traps in WASM. Offset each loop in its material direction.
+    const wires=[source.face.clone().outerWire(),...holes], shifted:Wire[]=[];
+    try{
+      let area=0;
+      for(const [index,wire] of wires.entries()){
+        const face=makeFace(wire);
+        try{
+          const pieces=offsetLoop(kernel,describeFace(face),index?-delta:delta);
+          try{
+            const part=pieces[0];
+            if(!part||pieces.length!==1)throw new DesignError('CONTOUR_OFFSET','The offset changes the hole topology.');
+            area+=index?-part.area:part.area;
+            shifted.push(part.face.clone().outerWire());
+          }finally{for(const part of pieces)part.face.delete();}
+        }finally{face.delete();}
+      }
+      const face=makeFace(shifted[0]!,shifted.slice(1));
+      try{
+        const part=describeFace(face);
+        if(Math.abs(part.area-area)>1e-6)throw new DesignError('CONTOUR_OFFSET','The inset did not preserve holes.');
+        return [part];
+      }catch(error){face.delete();throw error;}
+    }finally{for(const wire of [...wires,...shifted])wire.delete();}
+  }
+  return offsetLoop(kernel,source,delta);
+}
+
+function offsetLoop(kernel:Kernel,source:PlanarComponent,delta:number){
   const operation = new kernel.BRepOffsetAPI_MakeOffset(source.face.wrapped, kernel.GeomAbs_JoinType.GeomAbs_Intersection, false);
   const result: PlanarComponent[] = [];
   try {
