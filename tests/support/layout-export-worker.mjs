@@ -2,6 +2,8 @@
 // archive restoration and the bounded STEP/3MF writers intended for integration.
 import assert from 'node:assert/strict';
 import { parentPort, workerData, Worker } from 'node:worker_threads';
+import {imageSampler,imageGrid} from '../../src/tools/wall-art/assets/image.ts';
+import {defaultImage,cropRect} from '../../src/tools/wall-art/assets/settings.ts';
 import { importSTEP, measureShapeVolumeProperties } from 'replicad';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -38,12 +40,14 @@ try {
   const partition=partitionLayout(kernel,surface?layoutParametersV3(workerData.generatorVersion===4?surfaceParameters(p):p):p);
   if(surface)partition.bases=partition.bases.map(item=>surfaceContourIdentity(item,workerData.generatorVersion));
   const parts=[],snapshots=[],templates=createGlyphTemplates(kernel,()=>{});
+  const image=workerData.image?imageSampler(imageGrid(Uint8Array.from({length:256*4},(_,i)=>i%4===3?255:i>>2),256,1),{...defaultImage,fit:'stretch',relief:true,cropScale:8,crop:cropRect(.5,.5,8)},100,100):undefined;
   let engraved=0,curved=false;
   try {
     for(const base of partition.bases){
-      const result=surface?buildPartV3(kernel,p,base,()=>{},templates):buildPartV2(kernel,p,base,()=>{},templates);
+      const result=surface?buildPartV3(kernel,p,base,()=>{},templates,image):buildPartV2(kernel,p,base,()=>{},templates);
       try{
-        if(workerData.generatorVersion===4)assert.ok(result.movement.effective>0&&result.movement.effective<result.movement.requested);
+        if(image)assert.ok(result.part.imageMean.alpha>.99);
+        else if(workerData.generatorVersion===4)assert.ok(result.movement.effective>0&&result.movement.effective<result.movement.requested);
         parts.push(result.part);snapshots.push(await archiveNative(kernel,result.solid,result.part.id));
         engraved+=Number(result.identification.status==='engraved');
         const faces=result.solid.faces;

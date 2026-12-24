@@ -13,8 +13,8 @@ single collapsed Workspace settings panel. Design, Print layout, and Assembly
 navigation work, along with display settings and a sun/moon theme action. Use system
 restores OS following; only the theme preference persists across reloads.
 Design now has validated CAD generation, an interactive preview, local JSON
-save/load, and selected STEP/STL/3MF exports. Print layout and Assembly remain
-unavailable. Help/About include keyboard support, the exact license and CAD notices.
+save/load, and selected STEP/STL/3MF exports. [Import a filled SVG or a PNG/JPEG](docs/guides/local-assets.md) and share the complete project file. [Prepare a print kit](docs/guides/print-kit.md)
+to review plates and find parts in Assembly. Help/About include keyboard support, the exact license and CAD notices.
 See the [shape/surface QA record](docs/qa/wall-art-shape-surface.md) for verification.
 
 Open **Workspace settings** to edit Surface, Shape, Layout and identification. Enter or leave a field

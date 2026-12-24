@@ -19,7 +19,7 @@ export async function buildFrameBatch(kernel:Kernel,p:ParametersV4,job:FrameJob,
   const f=validateFrame(job.frame,p),bed=validateBed(job.bed);
   if(!f.frameEnabled||job.parts.length!==job.bases.length||job.parts.some((a,i)=>a.part.id!==job.bases[i]?.id))
     throw new DesignError('FRAME','Expected matching accepted artwork and contours.');
-  const backing=pocketBacking(kernel,layoutParametersV3(surfaceParameters(p)),job.bases,f,check);
+  const backing=pocketBacking(kernel,layoutParametersV3(surfaceParameters(p)),job.bases,f,check,job.custom);
   try{
     // Plinths below the relief fit by construction. Only a raised rim or boss can reach the moving body.
     if(f.ribHeight+f.extraBorderHeight+backing.boss>=p.baseThickness){

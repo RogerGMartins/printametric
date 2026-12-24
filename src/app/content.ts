@@ -18,7 +18,7 @@ export const HELP_SECTIONS = [
   { heading: 'Scale and seeds', text: 'Surface spacing follows the shorter nominal panel side. Ring and Dome remain circular and can be cropped by the outline. Rotation turns active fields counterclockwise from the front. Layout seed changes irregular cell placement. Surface seed changes Dunes, Ridges and Random without moving cells. Inactive controls remain saved and explain their current effect.' },
   { heading: 'Identification and older designs', text: 'Valid parts that cannot fit underside cuts keep a Map-only ID. Review map-only parts opens the numbered plan. Invalid bare material blocks generation instead. Older files retain their original generator; Preview upgrade to generator 3 requires confirmation and preserves the original until then. Direct generator-1 upgrades add no underside marks.' },
   { heading: 'Design files and exports', text: 'Save design JSON downloads editable parameters; Load design JSON validates before replacing your model. Export STEP, STL, or 3MF prepares only the selected format from the accepted design. Files contain separate parts in assembly positions, not packed build plates. STL uses millimeters. Save your design before reloading; designs are not stored automatically.' },
-  { heading: 'Not available yet', text: 'Preset catalogues, plate configuration, part arrangement, mounting, and assembly guidance are not available yet.' },
+  { heading: 'Print kit', text: 'Confirm your printer limits and check fit. Use Print layout and Assembly to find parts. Prepare a kit to save plate models and assembly instructions. Check scale and supports in your slicer.' },
 ] as const;
 
 export const ABOUT_PARAGRAPHS = [

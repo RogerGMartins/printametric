@@ -2,23 +2,23 @@
 import type { WorkspaceContent } from '../../shared/workspace/types.ts';
 
 const wallArtSettings = {
-  heading: 'Wall-art settings', description: 'Model editing and presets are not available yet.',
+  heading: 'Wall-art settings', description: 'Choose a design or load a project.',
 };
 const buildPlateSettings = {
-  heading: 'Build-plate settings', description: 'Plate configuration is not available yet.',
+  heading: 'Build-plate settings', description: 'Generate a design to set printer limits.',
 };
 
 export const WALL_ART_CONTENT = {
   design: {
-    heading: 'No model yet', description: 'Model generation is not available in this version.',
-    unavailableSections: [wallArtSettings, buildPlateSettings],
+    heading: 'No model yet', description: 'Use the settings to generate a model.',
+    unavailableSections: [wallArtSettings],
   },
   'print-layout': {
-    heading: 'No print layout yet', description: 'Part arrangement and fit checks are not available in this version.',
+    heading: 'No print layout yet', description: 'Confirm printer limits and check fit in Workspace settings.',
     unavailableSections: [buildPlateSettings],
   },
   assembly: {
-    heading: 'No assembly guidance yet', description: 'Assembly guidance is not available in this version.',
+    heading: 'No assembly guidance yet', description: 'Check fit to match each part to its plate and position.',
     unavailableSections: [],
   },
 } satisfies Record<string, WorkspaceContent>;

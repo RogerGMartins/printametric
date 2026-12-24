@@ -96,7 +96,7 @@ for (const theme of ['light', 'dark'] as const) {
           await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
           await expect(page.locator('dd')).toHaveText(['Not available', 'Not available', 'Not available']);
           await expect(page.getByText('Model editing and presets are not available yet.', { exact: true })).toHaveCount(view === 'Design' ? 1 : 0);
-          await expect(page.getByText('Plate configuration is not available yet.', { exact: true })).toHaveCount(view === 'Assembly' ? 0 : 1);
+          await expect(page.getByText(view==='Assembly'?'Check fit to match each part to its plate and position.':'Confirm printer limits and check fit in Workspace settings.', {exact:true})).toBeVisible();
           await expect(page.getByText('Decorative grid — not to scale.', { exact: true })).toHaveCount(background === 'Grid' ? 1 : 0);
           await expect(page.locator('input[type=file], a[download], canvas, [role=progressbar]')).toHaveCount(0);
         }

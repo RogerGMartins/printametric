@@ -2,10 +2,20 @@
 import { validateDesignDefinition,validateSavedDefinition,type FrameDesign } from './definition.ts';
 import {defaultBed} from './frame-bed.ts';
 import {defaultFrame} from './frame.ts';
+import {defaultImage} from '../assets/settings.ts';
+import type {AssetDesign} from './definition.ts';
+
+export function proposeUpgradeV7(input:unknown):AssetDesign {
+  const previous=validateSavedDefinition(input);
+  if(previous.modelSchemaVersion===7)throw Error('This design already supports assets.');
+  const frame=previous.modelSchemaVersion===6?previous:proposeUpgradeV6(previous);
+  return {...frame,modelSchemaVersion:7,generatorVersion:6,assets:{},outlineAssetId:null,imageAssetId:null,
+    outlineFit:'stretch',image:structuredClone(defaultImage)};
+}
 
 export function proposeUpgradeV6(input:unknown):FrameDesign {
   const previous=validateSavedDefinition(input);
-  if(previous.modelSchemaVersion===6)throw Error('This design already supports frames.');
+  if(previous.modelSchemaVersion>=6)throw Error('This design already supports frames.');
   const colour=previous.modelSchemaVersion===5?previous:proposeUpgradeV5(previous);
   return {...colour,modelSchemaVersion:6,generatorVersion:5,frame:{...defaultFrame},bed:structuredClone(defaultBed)};
 }

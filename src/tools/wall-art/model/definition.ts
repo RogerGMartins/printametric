@@ -18,9 +18,17 @@ export type ColourDesign = {modelSchemaVersion:5; generatorVersion:4; parameters
 import {validateFrame,type Frame} from './frame.ts';
 import {validateBed,type Bed} from './frame-bed.ts';
 export type FrameDesign={modelSchemaVersion:6;generatorVersion:5;parameters:ParametersV4;palette:Palette;frame:Frame;bed:Bed};
-export type SavedDefinition = DesignDefinition | ColourDesign | FrameDesign;
+import {assetKeys,validateAssets,type AssetFields} from '../assets/settings.ts';
+export type AssetDesign=Omit<FrameDesign,'modelSchemaVersion'|'generatorVersion'>&AssetFields&{modelSchemaVersion:7;generatorVersion:6};
+export type SavedDefinition = DesignDefinition | ColourDesign | FrameDesign | AssetDesign;
 
 export function validateSavedDefinition(value: unknown): SavedDefinition {
+  if(value && typeof value==='object' && Object.getOwnPropertyDescriptor(value,'modelSchemaVersion')?.value===7){
+    const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette','frame','bed',...assetKeys]);
+    if(d.generatorVersion!==6)throw new DesignError('VERSION','Schema 7 requires generator 6.');
+    const parameters=validateParametersV4(d.parameters);
+    return {modelSchemaVersion:7,generatorVersion:6,parameters,palette:validatePalette(d.palette),frame:validateFrame(d.frame,parameters),bed:validateBed(d.bed),...validateAssets(d,parameters)};
+  }
   if(value && typeof value==='object' && Object.getOwnPropertyDescriptor(value,'modelSchemaVersion')?.value===6){
     const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette','frame','bed']);
     if(d.generatorVersion!==5)throw new DesignError('VERSION','Schema 6 requires generator 5.');
@@ -53,6 +61,8 @@ export function geometryDefinition(d:SavedDefinition):DesignDefinition {
 
 export function definitionDigest(definition: SavedDefinition): string {
   const d = validateSavedDefinition(definition);
+  // Image colour uses retained footprint means, just like a palette change.
+  if(d.generatorVersion===6)return `wa-7-6:${JSON.stringify([d.parameters,d.frame,d.bed,d.outlineAssetId,d.outlineFit,d.imageAssetId,{...d.image,colour:false}])}`;
   if(d.generatorVersion===5)return `wa-6-5:${JSON.stringify([d.parameters,d.frame,d.bed])}`;
   if (d.generatorVersion === 4) return `wa-4-4:${JSON.stringify(d.parameters)}`;
   if (d.generatorVersion === 1) return parameterDigest(d.parameters);

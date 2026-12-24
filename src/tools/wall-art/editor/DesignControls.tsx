@@ -29,6 +29,9 @@ export function DesignControls({editor}:{editor:WallArtEditor}){
     if(window.confirm(`Replace layout, shape, surface, movement and palette with ${item.title}? Keep the panel size.`))recipe(item,`Random ${seed}: `);
   }
   return <>
+    <details className="layout-advanced"><summary>Local assets</summary>
+      {editor.frameDesign?.generatorVersion===6?<AssetControls key={`${result?.revision}:${editor.frameDesign.image.colour}`} editor={editor} design={editor.frameDesign}/>:<><p>Use a local SVG outline or a PNG or JPEG for relief and colour. Confirm the upgrade to start.</p><button type="button" disabled={!editor.ready} onClick={editor.upgradeAssets}>Preview asset upgrade</button></>}
+    </details>
     <details className="layout-advanced"><summary>Frame</summary>
       {editor.frameDesign?<FrameControls key={result?.revision} editor={editor} design={editor.frameDesign}/>:<><p>Preview generator 5 to add a mounting frame. Your original stays accepted until you confirm.</p><button type="button" disabled={!editor.ready} onClick={editor.upgrade}>Preview frame upgrade</button></>}
     </details>
@@ -86,3 +89,4 @@ export function DesignControls({editor}:{editor:WallArtEditor}){
     </details>
   </>;
 }
+import {AssetControls} from './AssetControls.tsx';

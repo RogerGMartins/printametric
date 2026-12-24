@@ -39,9 +39,10 @@ export async function verifySupportDialogs(page, baseURL, expectedLicense, theme
     assert.equal(await last.evaluate(element => element === document.activeElement), true);
 
     if (title === 'Help') {
-      for (const name of ['Workspace views', 'Display settings', 'Keyboard', 'Theme storage', 'Not available yet']) {
+      for (const name of ['Workspace views', 'Display settings', 'Keyboard', 'Theme storage', 'Print kit']) {
         assert.equal(await dialog.getByRole('heading', { name, exact: true }).count(), 1);
       }
+      assert.match(await dialog.textContent(), /Confirm your printer limits and check fit/);
       assert.match(await dialog.textContent(), /Export STEP, STL, or 3MF prepares only the selected format/);
       assert.match(await dialog.textContent(), /Only the theme preference is remembered/);
       assert.match(await dialog.textContent(), /They are not required steps/);

@@ -8,6 +8,8 @@ import {movementPairs} from './clearance.ts';
 import type {BaseContour} from './layout-metadata.ts';
 import {describeFace,drawingComponents,offsetComponent,assemblyDrawing,type PlanarComponent} from './layouts/clip.ts';
 import {nativeOutline,polygon} from './layouts/outlines.ts';
+import {importedOutline} from './layouts/imported.ts';
+import type {CustomOutline} from './batch-protocol.ts';
 import {usesWholeCells,type XY} from './layouts/cells.ts';
 import {nativeBoolean,nativeExtrude,nativeTranslate,requireSolid} from './native-operations.ts';
 import {nativeResources} from './native-resources.ts';
@@ -49,7 +51,7 @@ function wholeOutline(kernel:Kernel,p:ParametersV2,bases:readonly BaseContour[],
   return polygon(path);
 }
 
-export function pocketBacking(kernel:Kernel,p:ParametersV2,bases:readonly BaseContour[],f:Frame,charge:()=>void){
+export function pocketBacking(kernel:Kernel,p:ParametersV2,bases:readonly BaseContour[],f:Frame,charge:()=>void,custom?:CustomOutline){
   if(!bases.length||bases.length>4000)throw new DesignError('FRAME','Expected a bounded layout.');
   const {own,dispose}=nativeResources();
   function single(parts:PlanarComponent[]){
@@ -58,7 +60,9 @@ export function pocketBacking(kernel:Kernel,p:ParametersV2,bases:readonly BaseCo
     return parts[0]!;
   }
   try{
-    const outline=usesWholeCells(p)?wholeOutline(kernel,p,bases,charge):nativeOutline(p);own(outline.blueprint);
+    const imported=custom?own(importedOutline(custom.asset,p.width,p.height,custom.fit)):undefined;
+    const outline=imported?.drawing??(usesWholeCells(p)?wholeOutline(kernel,p,bases,charge):nativeOutline(p));
+    if(!imported)own(outline.blueprint);
     const inner=single(drawingComponents(outline));
     let outer=single(offsetComponent(kernel,inner,10+f.extraBorderWidth));
     if(f.cornerRadius&&p.outline!=='ellipse'){

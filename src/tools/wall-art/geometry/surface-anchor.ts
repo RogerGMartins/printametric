@@ -11,21 +11,29 @@ export interface SurfaceAnchor {
 
 export function selectNativeAnchor(kernel: Kernel, face: Face, centroid: XY): SurfaceAnchor {
   const distanceError = 1e-7, radiusTolerance = .0005, tieTolerance = 1e-6;
-  const border = face.clone().outerWire(), box = face.boundingBox;
+  const borders = face.wires, box = face.boundingBox;
   let samples = 0;
   const sample = (x: number, y: number) => {
     if (++samples > 4096) throw Error('Native anchor search exceeds its 4096-sample budget.');
     const point = new kernel.gp_Pnt(x, y, 0), maker = new kernel.BRepBuilderAPI_MakeVertex(point), vertex = maker.Vertex();
-    let edgeDistance, faceDistance;
+    let faceDistance;
     try {
-      edgeDistance = new kernel.BRepExtrema_DistShapeShape(vertex, border.wrapped, 1e-9);
+      // The signed distance must include voids for the search bound to hold.
+      let boundary = Infinity;
+      for (const border of borders) {
+        const distance = new kernel.BRepExtrema_DistShapeShape(vertex, border.wrapped, 1e-9);
+        try {
+          if (!distance.IsDone()) throw Error('Native anchor distance did not converge.');
+          boundary = Math.min(boundary, distance.Value());
+        } finally { distance.delete(); }
+      }
       faceDistance = new kernel.BRepExtrema_DistShapeShape(vertex, face.wrapped, 1e-9);
-      if (!edgeDistance.IsDone() || !faceDistance.IsDone()) throw Error('Native anchor distance did not converge.');
-      const boundary = edgeDistance.Value(), outside = faceDistance.Value();
+      if (!faceDistance.IsDone()) throw Error('Native anchor distance did not converge.');
+      const outside = faceDistance.Value();
       if (![boundary, outside].every(Number.isFinite) || boundary < 0 || outside < 0) throw Error('Invalid native anchor distance.');
       const d = outside <= 1e-9 ? boundary : outside > distanceError ? -boundary : 0;
       return { x, y, d, lower: d - distanceError };
-    } finally { edgeDistance?.delete(); faceDistance?.delete(); vertex.delete(); maker.delete(); point.delete(); }
+    } finally { faceDistance?.delete(); vertex.delete(); maker.delete(); point.delete(); }
   };
   try {
     const [min, max] = box.bounds;
@@ -56,5 +64,5 @@ export function selectNativeAnchor(kernel: Kernel, face: Face, centroid: XY): Su
     if (!chosen || upper - chosen.lower > radiusTolerance + tieTolerance + 2 * distanceError) throw Error('No certified interior anchor was found.');
     return { point: [chosen.x, chosen.y], method: 'inscribed-circle', samples, radiusLower: chosen.lower,
       radiusError: Math.max(0, upper - chosen.lower), radiusTolerance, tieTolerance };
-  } finally { border.delete(); box.delete(); }
+  } finally { for (const border of borders) border.delete(); box.delete(); }
 }

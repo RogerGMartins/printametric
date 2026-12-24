@@ -3,12 +3,13 @@ import { useEffect,useRef,useState } from 'react';
 import { downloadBytes } from '../../../shared/export/download.ts';
 import { DEFAULT_PARAMETERS_V4,newInfluence,type Influence } from '../model/parameters-v4.ts';
 import { definitionDigest,geometryDefinition,type SavedDefinition,type DesignDefinition } from '../model/definition.ts';
-import { parseSavedDesign,serializeVersionedDesign } from '../model/design-file.ts';
-import { proposeUpgradeV5,proposeUpgradeV6 } from '../model/migrate-v4.ts';
+import {resizeOutline} from '../assets/settings.ts';
+import { assetFileBytes,parseSavedDesign,serializeVersionedDesign } from '../model/design-file.ts';
+import { proposeUpgradeV5,proposeUpgradeV6,proposeUpgradeV7 } from '../model/migrate-v4.ts';
 import { defaultPalette } from '../model/colour.ts';
 import type { ColourDesign } from '../model/definition.ts';
 import { adaptPreset } from '../model/catalogue.ts';
-import { DesignError,LIMITS } from '../model/budget.ts';
+import { DesignError } from '../model/budget.ts';
 import { DesignClient,type DesignSnapshot,type LayoutDownload } from './design-client.ts';
 import { createLayoutHost } from './layout-host.ts';
 import { exportLayout } from './layout-export.ts';
@@ -45,9 +46,13 @@ export function useWallArt(){
   const versionRef=useRef(version);versionRef.current=version;
   const saved=snapshot.accepted?.definition;
   const palette=saved&&'palette' in saved?saved.palette:null;
-  const frameDesign=saved?.generatorVersion===5?saved:null;
+  const frameDesign=saved&&'frame' in saved?saved:null;
   const [frameView,setFrameView]=useState({mode:'Assembly',colour:'#74787d'});
-  function withPalette(d:DesignDefinition):SavedDefinition{return saved&&'palette' in saved&&d.generatorVersion===4?{...saved,parameters:d.parameters}:d;}
+  function withPalette(d:DesignDefinition):SavedDefinition{
+    if(!saved||!('palette' in saved)||d.generatorVersion!==4)return d;
+    const next={...saved,parameters:d.parameters};
+    return next.generatorVersion===6?resizeOutline(next):next;
+  }
   function apply(saved:SavedDefinition){const definition=geometryDefinition(saved);previous.current=definition;select(0);place(false);const next=definitionDrafts(definition);draftRef.current=next;versionRef.current=definition.generatorVersion;setDrafts(next);setVersion(definition.generatorVersion);setInputError(null);}
   const current=useRef(doc);current.current=doc;
   function record(next:Project,move:'edit'|'undo'|'redo'|'open'='edit'){
@@ -96,7 +101,7 @@ export function useWallArt(){
     client.current?.submit(withPalette(definition));
   }catch(error){report(error);}}
   async function load(file:File|undefined){if(!file)return;const sequence=++loadSequence.current;setLoadingFile(true);
-    try{if(file.size>LIMITS.fileBytes)throw new DesignError('FILE_SIZE','Design files must be at most 1 MiB.');
+    try{if(file.size>assetFileBytes)throw new DesignError('FILE_SIZE','Design files must be at most 16 MiB.');
       const bytes=new Uint8Array(await file.arrayBuffer());if(sequence!==loadSequence.current)return;
       const definition=parseSavedDesign(bytes);
       if(snapshot.accepted)await projects.flush();
@@ -146,7 +151,7 @@ export function useWallArt(){
       const accept=()=>{record(target,move);done();};
       if(move!=='open'&&palette&&'palette' in design&&definitionDigest(design)===snapshot.accepted?.result.digest){
         const before=history;
-        client.current?.recolour(design.palette);client.current?.clearError();apply(design);
+        client.current?.recolour(design.palette,design.generatorVersion===6?design.image.colour:undefined);client.current?.clearError();apply(design);
         remember(before);current.current=doc;accept();setFallback(null);return;
       }
       transaction.current={bytes,accept};pendingImport.current=bytes;
@@ -154,7 +159,10 @@ export function useWallArt(){
     }catch(error){report(error);}
   }
   function replace({design,baseline:next}:Transaction){
-    const keep=(d:ColourDesign)=>source(frameDesign?{...frameDesign,parameters:d.parameters,palette:d.palette}:d);
+    const keep=(d:ColourDesign)=>{
+      const next=frameDesign?{...frameDesign,parameters:d.parameters,palette:d.palette}:d;
+      return source(next.generatorVersion===6?resizeOutline(next):next);
+    };
     stage({...doc,design:keep(design),baseline:keep(next.design),name:next.name},'edit');
   }
   function preset(item:Baseline,original=false){
@@ -187,6 +195,7 @@ export function useWallArt(){
     points,selection,select,placing,place,addPoint,replacePoints,undo:dirty&&snapshot.accepted?undoPending:history.past.length?()=>stage(history.past.at(-1)!,'undo'):null,
     plan,setPlan,selectedPart,setSelectedPart,reviewMapOnly:()=>{const part=snapshot.accepted?.layout?.parts.find(item=>item.identification.status==='map-only');if(part){setSelectedPart(part.part.mapNumber);setPlan(true);requestAnimationFrame(()=>document.getElementById('lookup-number')?.focus());}},
     shortcut:(width:number,height:number)=>{change('width',String(width));change('height',String(height));commit();},
+    upgradeAssets:()=>client.current?.submit(proposeUpgradeV7(saved),null,true),
     frameDesign,frameView,setFrameView,applyFrame:(design:NonNullable<typeof frameDesign>)=>stage({...doc,design:source(design)},'edit'),
     acknowledge:()=>client.current?.acknowledge(),exportModel:(format:'step'|'stl'|'3mf',frame:boolean|'coupon'=false)=>{if(exportReady)client.current?.export(format,frame);},
     retry:()=>client.current?.retry(),cancelExport:()=>client.current?.cancelExport()};

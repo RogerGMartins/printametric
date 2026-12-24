@@ -39,9 +39,10 @@ test('work allowances stop before a native call or field batch and reset only pe
   assert.equal(work.evaluations, 100000);
 });
 
-for (const family of [...SURFACE_FAMILIES,'movement']) test(`production ${family} final solids survive native STEP and independent mesh readers`, { timeout: 120000 }, async t => {
+for (const family of [...SURFACE_FAMILIES,'movement','image']) test(`production ${family} final solids survive native STEP and independent mesh readers`, { timeout: 120000 }, async t => {
   const workerData=family==='movement'?{generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,width:100,height:100,depth:2,topRatio:.8,stepBlend:0,maximumLeanAngle:3,
     points:[{...newInfluence(DEFAULT_PARAMETERS_V4,'a'),type:'flow',bandwidth:0,strength:10,lean:3}]}}:
+    family==='image'?{image:true,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,width:100,height:100,topRatio:.8,depth:2,stepBlend:0}}:
     {generatorVersion:3,parameters:{...DEFAULT_PARAMETERS_V3,width:100,height:100,topRatio:.8,family,stepBlend:0}};
   const worker=new Worker(new URL('./support/layout-export-worker.mjs',import.meta.url),{workerData});
   const stop=()=>{void worker.terminate();};t.signal.addEventListener('abort',stop,{once:true});

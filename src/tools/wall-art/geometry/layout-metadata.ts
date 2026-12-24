@@ -2,6 +2,7 @@
 import type { XY } from './layouts/cells.ts';
 
 export type BaseContour = {
+  imported?: true;
   id: string; cellKey: string; mapNumber: number; centroid: XY; area: number;
   /** Pinned native-curve encoding for CAD restoration; never accepted from a design file. */
   nativeContour: string;

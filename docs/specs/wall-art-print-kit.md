@@ -1,6 +1,7 @@
 # Wall art 08 — print preparation and portable kit
 
-Status: **DRAFT for user review; not approved implementation.**
+Status: **Approved 2026-12-24 for implementation, revision 1 K1–K8.** Phase 07 frames remain evaluation-only. Qualification targets require measurements.
+[Technical plan](../plans/wall-art-print-kit.md) · [Tasks](../tasks/wall-art-print-kit.md)
 Depends on [07](wall-art-frame.md) for frame-inclusive kits; decorative-only kits
 do not need an enabled frame. Authority: [C1–C4](wall-art.md).
 Acceptance prefix: `WA-KIT`. Kit manifest version1; printer profile version1.

@@ -4,6 +4,7 @@ import type { ExportFormat,ModelResult } from '../../../shared/geometry/types.ts
 import { DesignError, LIMITS } from '../model/budget.ts';
 import { definitionDigest,validateSavedDefinition,type SavedDefinition as DesignDefinition } from '../model/definition.ts';
 import { bandFor, defaultPalette, validatePalette } from '../model/colour.ts';
+import {imageBand} from '../assets/image.ts';
 import { DEFAULT_PARAMETERS_V4 } from '../model/parameters-v4.ts';
 import { upgradePartCorrespondence } from '../model/part-identity.ts';
 import { generateLayout,type LayoutHost,type LayoutProgress } from '../geometry/layout-coordinator.ts';
@@ -17,14 +18,14 @@ function assign(definition:DesignDefinition,result:ModelResult){
   const {palette,parameters:{width,height}}=definition;
   return {...result,parts:result.parts.map(part=>{
     if(!Number.isFinite(part.surfaceMean))throw new DesignError('SAMPLE','Missing surface sample. Regenerate the design.');
-    const slot=bandFor(palette,part.id,part.surfaceMean!,part.translation,width,height);
+    const slot=definition.generatorVersion===6&&definition.image.colour?imageBand(part.imageMean!,palette):bandFor(palette,part.id,part.surfaceMean!,part.translation,width,height);
     return {...part,material:{slot,colour:palette.colours[slot-1]!,label:palette.labels[slot-1]!}};
   })};
 }
 export interface AcceptedDefinition {
   definition:DesignDefinition;result:ModelResult;originalBytes:Uint8Array|null;layout:LayoutSnapshot|null;
 }
-export type UpgradePreview=LayoutSnapshot & {definition:Extract<DesignDefinition,{generatorVersion:3|4|5}>;source:AcceptedDefinition;
+export type UpgradePreview=LayoutSnapshot & {definition:Extract<DesignDefinition,{generatorVersion:3|4|5|6}>;source:AcceptedDefinition;
   correspondence:ReturnType<typeof upgradePartCorrespondence>};
 export interface DesignSnapshot {
   accepted:AcceptedDefinition|null;status:'starting'|'generating'|'ready'|'recovering'|'failed';
@@ -54,10 +55,11 @@ export class DesignClient {
   constructor(host:DesignClientHost,changed:(snapshot:DesignSnapshot)=>void){this.host=host;this.changed=changed;}
   private publish(patch:Partial<DesignSnapshot>){if(this.disposed)return;this.snapshot={...this.snapshot,...patch};this.changed(this.snapshot);}
   start(){this.submit({modelSchemaVersion:5,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4},palette:defaultPalette()});}
-  recolour(value:unknown){
+  recolour(value:unknown,imageColour?:boolean){
     const accepted=this.snapshot.accepted;
     if(!accepted||!('palette' in accepted.definition)||this.snapshot.upgrade)return;
     const palette=validatePalette(value),definition={...accepted.definition,palette};
+    if(definition.generatorVersion===6&&imageColour!==undefined)definition.image={...definition.image,colour:imageColour};
     const result=assign(definition,accepted.result);
     for(const job of [this.pending,this.queued])if(job&&'palette' in job.definition&&!job.originalBytes&&!job.upgrade)job.definition={...job.definition,palette};
     this.publish({accepted:{...accepted,definition,result,originalBytes:null,layout:accepted.layout&&{...accepted.layout,result}}});
@@ -119,11 +121,12 @@ export class DesignClient {
     const old=this.snapshot.accepted;
     const reservedBytes=old&&!old.layout?LIMITS.memoryBytes+old.result.budget.wasmBytes+old.result.budget.meshBytes*4:0;
     const host={...this.host,reservedBytes,progress:(progress:LayoutProgress)=>{if(sequence===this.sequence&&!controller.signal.aborted)this.publish({progress});}};
-    void generateLayout(candidate.definition.parameters,++this.revision,this.snapshot.accepted?.layout??null,host,controller.signal,candidate.definition.generatorVersion===5?4:candidate.definition.generatorVersion,candidate.definition.generatorVersion===5?candidate.definition:undefined).then(layout=>{
+    const design=candidate.definition;
+    void generateLayout(design.parameters,++this.revision,this.snapshot.accepted?.layout??null,host,controller.signal,'frame' in design?4:design.generatorVersion,'frame' in design?design:undefined).then(layout=>{
       if(this.disposed||sequence!==this.sequence)return;
       this.generation=null;this.pending=null;
       if(candidate.upgrade){
-        if(candidate.definition.generatorVersion!==3&&candidate.definition.generatorVersion!==4&&candidate.definition.generatorVersion!==5||!candidate.source||candidate.source!==this.snapshot.accepted)throw new DesignError('REVISION','Upgrade source changed.');
+        if(candidate.definition.generatorVersion===1||candidate.definition.generatorVersion===2||!candidate.source||candidate.source!==this.snapshot.accepted)throw new DesignError('REVISION','Upgrade source changed.');
         const sourceParts=candidate.source.layout?candidate.source.layout.bases:candidate.source.result.parts;
         const correspondence=upgradePartCorrespondence(sourceParts,layout.bases,candidate.definition.generatorVersion===3?3:4);
         this.publish({upgrade:{...layout,definition:candidate.definition,source:candidate.source,correspondence},status:'ready',progress:null});

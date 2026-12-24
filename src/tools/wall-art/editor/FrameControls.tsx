@@ -1,13 +1,13 @@
 /** Stage all dependent frame dimensions together. Only accepted tiles can be exported. */
 import {useState} from 'react';
-import type {FrameDesign} from '../model/definition.ts';
+import type {FrameDesign,AssetDesign} from '../model/definition.ts';
 import {frameRules,hardwareRules,type Hardware} from '../model/frame.ts';
 import type {WallArtEditor} from './useWallArt.ts';
 
 const example:Hardware={headSeat:'countersink',shankDiameter:3,throughDiameter:3.4,headDiameter:6.4,countersinkAngle:90,headDepth:1.5,remainingSeatMaterial:2.3,holeEdgeLigament:1.2,requestedHoleCount:4};
 function label(key:string){return key.replace(/[A-Z]/g,c=>' '+c.toLowerCase()).replace(/^./,c=>c.toUpperCase());}
 
-export function FrameControls({editor,design}:{editor:WallArtEditor;design:FrameDesign}){
+export function FrameControls({editor,design}:{editor:WallArtEditor;design:FrameDesign|AssetDesign}){
   const [f,frame]=useState(design.frame),[b,bed]=useState(design.bed);
   const [zones,setZones]=useState(JSON.stringify(b.keepouts)),[error,setError]=useState('');
   const {snapshot,frameView,setFrameView}=editor,accepted=snapshot.accepted?.layout?.frame;

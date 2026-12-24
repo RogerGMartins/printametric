@@ -41,7 +41,8 @@ export function buildPlanarFootprint(kernel: Kernel, base: BaseContour, { ratio,
   const scope = nativeResources(), own = scope.own;
   let solid: Shape3D | undefined;
   try {
-    const { local, curves, radius, maximumContourApproximationMm } = prepareFootprint(kernel, base, own, true);
+    const { local, curves, radius, maximumContourApproximationMm } = prepareFootprint(kernel, base, own, !base.imported || ratio !== 1);
+    if (base.imported && (dx || dy)) throw Error('Disable tip movement to keep the imported boundary clear.');
     const topFace = own(nativeScale(kernel, local, ratio));
     if (!(topFace instanceof Face) || classifySpan(kernel, topFace).below) throw Error('Tapered top is narrower than 1.2 mm.');
     const profile = fitPowerProfile(concavity, .0002 / (radius * Math.max(1 - ratio, .000001)));
