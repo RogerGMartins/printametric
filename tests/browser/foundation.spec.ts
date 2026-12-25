@@ -16,15 +16,20 @@ for (const theme of ['light', 'dark'] as const) {
       const before = await preview.boundingBox();
       const header = await page.locator('.app-header').boundingBox();
       if (!before || !header) throw new Error('Expected visible Gridline header and preview');
-      expect(before.x).toBe(0);
-      expect(before.width).toBe(width);
-      expect(before.y).toBe(header.y + header.height);
+      const desktop=width>=960;
+      expect(before.x+before.width).toBeCloseTo(width,0);
+      expect(before.x>0).toBe(desktop);
+      expect(before.y>=header.y+header.height).toBe(true);
       const summary = page.locator('.settings-drawer > summary');
       await summary.focus();
       await page.keyboard.press('Enter');
-      // Opening the drawer overlays the same preview, including in short windows.
+      if(desktop){
+        await expect(page.locator('.settings-drawer')).not.toHaveAttribute('open');
+        expect((await preview.boundingBox())!.width).toBeGreaterThan(before.width);
+        await page.keyboard.press('Enter');
+      }
       await expect(page.locator('.settings-drawer')).toHaveAttribute('open', '');
-      expect((await preview.boundingBox())?.height).toBe(before?.height);
+      if(desktop)expect((await preview.boundingBox())?.height).toBe(before.height);
       for (const view of ['Design', 'Print layout', 'Assembly']) {
         await page.getByRole('link', { name: view, exact: true }).click();
         await expect(page.locator('.settings-drawer')).toHaveAttribute('open', '');
@@ -44,7 +49,7 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.getByRole('radio', { name: 'Plain', exact: true })).toBeInViewport();
       }
       await page.reload();
-      await expect(page.locator('.settings-drawer')).not.toHaveAttribute('open');
+      expect(await page.locator('.settings-drawer').getAttribute('open')).toBe(desktop?'':null);
     });
   }
 
@@ -89,7 +94,7 @@ for (const theme of ['light', 'dark'] as const) {
     ]) {
       await page.getByRole('link', { name: view, exact: true }).click();
       for (const tips of [true, false]) {
-        await page.locator('.settings-drawer > summary').click();
+        if(!await page.locator('.settings-drawer[open]').count())await page.locator('.settings-drawer > summary').click();
         await page.getByRole('checkbox',{name:'Show workspace tips',exact:true}).setChecked(tips);
         for (const background of ['Plain', 'Grid']) {
           await page.getByRole('radio', { name: background, exact: true }).check();
@@ -144,7 +149,7 @@ test('failed write retains memory and bytes; same-value retry recovers', async (
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('button', { name: 'Retry theme storage' })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), themeKey)).toBe('light');
-  await page.locator('.settings-drawer > summary').click();
+  await expect(page.locator('.settings-drawer')).toHaveAttribute('open','');
   await page.getByRole('checkbox',{name:'Show workspace tips',exact:true}).uncheck();
   await expect(page.getByRole('button', { name: 'Retry theme storage' })).toBeVisible();
   await page.evaluate(() => { window.foundationProbe.denyWrite = false; });

@@ -159,8 +159,8 @@ offset. Removing the last point is valid. Immediate Undo restores one whole acti
 before the full phase 06 history arrives. Type changes retain and validate inactive
 fields. Numeric x/y/radius/fade are the complete alternative to handles.
 
-At 320 px, Plan uses the full-width preview area; the existing bottom settings panel
-remains scrollable and does not resize the canvas. The mode switch and point list
+At 320 px, Plan uses the full-width preview below the scrollable
+[settings disclosure](wall-art-workspace.md). The mode switch and point list
 remain reachable. Touch gestures begin only on the plan/handles, never capture
 scrolling of controls, and have cancellation. Provide a non-canvas part/point list.
 

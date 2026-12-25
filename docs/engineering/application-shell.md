@@ -71,12 +71,12 @@ Current Gridline presentation boundaries:
 - `tools/wall-art/content.ts` supplies empty-state and unavailable-section content.
   App selects it by view; shared Workspace knows no route or tool identity. Preview
   precedes settings in the DOM. App supplies title, heading ref, shell notices, and
-  availability copy explicitly. Workspace owns the full-window preview and one
-  bottom settings disclosure; its overlay does not resize the canvas. Panel content
-  scrolls within half the workspace height. Short windows allow document scrolling.
+  availability copy explicitly. Workspace places notices below the preview and
+  settings to its left, stacked above it below 960 px. The tool owns the optional
+  view column and camera. Short windows allow document scrolling.
 - Workspace owns field refs and pending recovery focus. Its native disclosure reports
   actual toggles, ignoring matching programmatic open events. Session-only
-  `settingsOpen` defaults false and survives navigation, not reload. WorkspaceDisplay
+  `settingsOpen` starts open in App at 960 px and wider. It survives navigation, not reload. WorkspaceDisplay
   renders controlled tips/background fields. Errors remain outside the disclosure;
   recovery opens it and focuses the checkbox or selected radio without clearing errors.
   Only a valid edit clears that field. Notice scrolling stays separate from settings.
@@ -106,7 +106,7 @@ T4 support-dialog boundaries:
   repository text into About's native disclosure. Wrapped, preformatted text shares
   the dialog's scroll container; there is no nested modal, fetch, or download.
 - Dialog styles use the current Gridline tokens. Help documents the working toggle,
-  Use system action, and bottom settings panel.
+  Use system action, and settings column.
 
 #### Code practices for the foundation
 

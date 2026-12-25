@@ -18,6 +18,8 @@ export async function verifyWorkspace(page, baseURL) {
   assert.equal(await page.locator(':focus').textContent(), 'Design');
 
   const settings = page.locator('.settings-drawer > summary');
+  const desktop=await page.evaluate(()=>matchMedia('(min-width:960px)').matches);
+  if(desktop)await settings.click();
   await settings.focus();
   await page.keyboard.press('Enter');
   await page.getByRole('radio', { name: 'Grid', exact: true }).check();
@@ -58,7 +60,7 @@ export async function verifyWorkspace(page, baseURL) {
   assert.equal(await page.locator('#theme-mode').textContent(), 'Dark · Manual');
   assert.equal(await page.getByLabel('Show workspace tips', { exact: true }).isChecked(), true);
   assert.match(await page.locator('#background-heading').textContent(), /Plain/);
-  assert.equal(await page.locator('.settings-drawer').getAttribute('open'), null);
+  assert.equal(await page.locator('.settings-drawer').getAttribute('open'), desktop?'':null);
   assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY');
 
   await page.goto('about:blank');

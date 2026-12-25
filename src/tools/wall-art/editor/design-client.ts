@@ -3,9 +3,9 @@
 import type { ExportFormat,ModelResult } from '../../../shared/geometry/types.ts';
 import { DesignError, LIMITS } from '../model/budget.ts';
 import { definitionDigest,validateSavedDefinition,type SavedDefinition as DesignDefinition } from '../model/definition.ts';
-import { bandFor, defaultPalette, validatePalette } from '../model/colour.ts';
+import { bandFor, starterPalette, validatePalette } from '../model/colour.ts';
 import {imageBand} from '../assets/image.ts';
-import { DEFAULT_PARAMETERS_V4 } from '../model/parameters-v4.ts';
+import { STARTER_PARAMETERS } from '../model/parameters-v4.ts';
 import { upgradePartCorrespondence } from '../model/part-identity.ts';
 import { generateLayout,type LayoutHost,type LayoutProgress } from '../geometry/layout-coordinator.ts';
 import type { LayoutSnapshot } from '../geometry/batch-protocol.ts';
@@ -54,7 +54,7 @@ export class DesignClient {
   private readonly changed:(snapshot:DesignSnapshot)=>void;
   constructor(host:DesignClientHost,changed:(snapshot:DesignSnapshot)=>void){this.host=host;this.changed=changed;}
   private publish(patch:Partial<DesignSnapshot>){if(this.disposed)return;this.snapshot={...this.snapshot,...patch};this.changed(this.snapshot);}
-  start(){this.submit({modelSchemaVersion:5,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4},palette:defaultPalette()});}
+  start(){this.submit({modelSchemaVersion:5,generatorVersion:4,parameters:{...STARTER_PARAMETERS},palette:starterPalette()});}
   recolour(value:unknown,metadata?:DesignDefinition){
     const accepted=this.snapshot.accepted;
     if(!accepted||!('palette' in accepted.definition)||this.snapshot.upgrade)return;
@@ -168,7 +168,7 @@ export class DesignClient {
     }
     this.publish({error:null});
   }
-  retry(){const definition=this.snapshot.accepted?.definition??{modelSchemaVersion:5 as const,generatorVersion:4 as const,parameters:{...DEFAULT_PARAMETERS_V4},palette:defaultPalette()};
+  retry(){const definition=this.snapshot.accepted?.definition??{modelSchemaVersion:5 as const,generatorVersion:4 as const,parameters:{...STARTER_PARAMETERS},palette:starterPalette()};
     if(definition.generatorVersion===1){this.legacy?.dispose();this.legacy=null;}
     this.submit(definition,this.snapshot.accepted?.originalBytes??null);}
   export(format:ExportFormat,frame:boolean|'coupon'=false){

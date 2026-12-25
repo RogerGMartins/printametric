@@ -10,7 +10,7 @@ test('WA-FRAME AC-4/7/9: correct a missing seat profile and export accepted tile
   await page.goto('/'+share(design));
   await expect(page).toHaveURL(/#design$/,{timeout:120000});
   await page.setViewportSize({width:320,height:640});
-  await page.locator('.settings-drawer > summary').click();
+  if(!await page.locator('.settings-drawer[open]').count())await page.locator('.settings-drawer > summary').click();
   await page.getByText('Frame',{exact:true}).press('Enter');
   await page.getByLabel('Frame enabled').press('Space');
   const apply=page.getByRole('button',{name:'Apply frame'});

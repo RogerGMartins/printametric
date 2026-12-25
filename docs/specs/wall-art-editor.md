@@ -43,11 +43,8 @@ Design heading   [3D / Plan] [Fit] [View controls]   revision / pending status
   Mounting when available / Build plate / Display / numeric summaries
 ```
 
-The panel overlays rather than resizes the canvas. Groups use responsive columns,
-then one column at narrow width. Use section selection or in-panel disclosure for
-advanced fields without introducing a second outer drawer or fixed side rail.
-This is a proposed refinement of the foundation's no-nested-Advanced rule; the
-reviewed UI plan must resolve the exact native control pattern. Errors remain
+The [workspace layout](wall-art-workspace.md) supersedes the panel diagram.
+Advanced fields use native disclosures in the settings column. Errors remain
 outside collapsible content with Review actions that open and focus their fields.
 Build-plate dimensions remain reachable from Design from the start; until phase 08
 they may be editable preferences but must say fit/plate counts are unavailable.
@@ -220,7 +217,7 @@ constraints/no-effect notices, warnings or recovery.
 
 | ID | Observable outcome | Verification |
 | --- | --- | --- |
-| WA-EDIT-AC-1 | Gridline keeps one outer drawer, stable full-width canvas and reachable functional groups | Both-theme screenshots/geometry assertions at 320/390/768/1280/1920 and short height |
+| WA-EDIT-AC-1 | Gridline keeps a responsive viewport and reachable groups per WS-1 | Both-theme screenshots/geometry assertions at 320/390/768/1280/1920 and short height |
 | WA-EDIT-AC-2 | Every band count1–8, each band selector, height/gradient/random, reverse and unused slots follow exact rules | Eight count cases,every selectable slot,assignment fixtures,angle0/90/360,duplicate colours,invalid hex/count/seed tests |
 | WA-EDIT-AC-3 | Colour changes do not invoke CAD/export serialization; snapshots retain correct IDs/materials | Worker/export spies; colour edit during generation/export; manifest comparisons |
 | WA-EDIT-AC-4 | All23 original presets and six starter shortcuts cover required families, preserve declared values and set correct reset baselines | Parameterized23 generation/round-trip/UI cases plus six starter actions; apply/failure/Use preset size/undo journeys |

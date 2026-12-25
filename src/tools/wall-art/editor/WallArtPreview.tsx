@@ -2,7 +2,7 @@ import {text} from './messages.ts';
 /** Renderer-only camera and lighting; printable meshes are never regenerated here. */
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
-import { OrthographicCamera, Vector3 } from 'three';
+import { MOUSE, TOUCH, OrthographicCamera, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { ModelResult } from '../../../shared/geometry/types.ts';
 
@@ -14,7 +14,7 @@ class PreviewBoundary extends Component<{ locale: 'en'|'it'; children: ReactNode
 }
 const cameraActions = ['Fit view','Front view','Isometric view','Rotate left','Rotate right','Zoom in','Zoom out','Side view','Pitch up','Pitch down','Pan left','Pan right','Pan up','Pan down'] as const;
 type CameraAction=typeof cameraActions[number];
-function Scene({ result, action, wire, light, offset }: { result: ModelResult; action: { name: CameraAction; sequence: number };wire:boolean;light:number|null;offset:number }) {
+function Scene({ result, action, wire, light, offset, pan }: { result: ModelResult; action: { name: CameraAction; sequence: number };wire:boolean;light:number|null;offset:number;pan:boolean }) {
   const { camera, gl, size, invalidate } = useThree();
   const [controls, setControls] = useState<OrbitControls | null>(null);
   const consumedAction = useRef<{ camera: OrthographicCamera; sequence: number } | null>(null);
@@ -26,6 +26,11 @@ function Scene({ result, action, wire, light, offset }: { result: ModelResult; a
     orbit.addEventListener('change', redraw); setControls(orbit);
     return () => { orbit.removeEventListener('change', redraw); orbit.dispose(); };
   }, [camera, gl, invalidate]);
+  useEffect(() => {
+    if (!controls) return;
+    controls.mouseButtons.LEFT = pan ? MOUSE.PAN : MOUSE.ROTATE;
+    controls.touches.ONE = pan ? TOUCH.PAN : TOUCH.ROTATE;
+  }, [controls, pan]);
   useEffect(() => {
     if (!(camera instanceof OrthographicCamera) || !controls) return;
     const [x, y, z] = result.bounds.max.map((value, index) => value - result.bounds.min[index]!);
@@ -61,8 +66,13 @@ function Scene({ result, action, wire, light, offset }: { result: ModelResult; a
     camera.far = camera.position.distanceTo(controls.target) + controls.target.distanceTo(target) + radius + 1;
     camera.updateProjectionMatrix(); controls.update(); invalidate();
   }, [action, result, camera, controls, size.width, size.height, invalidate,offset]);
+  const {min,max}=result.bounds;
+  const span=Math.max(max[0]-min[0],max[1]-min[1]);
   const angle=(light??120)*Math.PI/180;
   return <><ambientLight intensity={light===null?1.5:.8} /><directionalLight position={light===null?[-300,-500,800]:[800*Math.cos(angle),800*Math.sin(angle),450]} intensity={3} />
+    <gridHelper args={[span*1.6,16,0x7285a5,0x8494ae]} rotation={[Math.PI/2,0,0]}
+      position={[(min[0]+max[0])/2,(min[1]+max[1])/2,min[2]-0.1]}
+      material-transparent material-opacity={0.38} material-depthWrite={false}/>
     <Parts result={result} wire={wire} offset={offset}/>
   </>;
 }
@@ -115,30 +125,36 @@ function Wall({result,height}:{result:ModelResult;height:number}){
 export function WallArtPreview({ result,locale }: { result: ModelResult | null;locale:'en'|'it' }) {
   const [action, setAction] = useState({ name: 'Fit view' as CameraAction, sequence: 0 });
   const [contextLost, setContextLost] = useState(false);
+  const [pan,setPan]=useState(false),[tools,setTools]=useState(false);
+  const toggle=useRef<HTMLButtonElement>(null);
+  function closeTools(){setTools(false);toggle.current?.focus();}
   const [wire,setWire]=useState(false),[presentation,setPresentation]=useState(false),[light,setLight]=useState(120);
   const [exploded,setExploded]=useState(false),[distance,setDistance]=useState(20);
   const run=(name:CameraAction)=>setAction(previous=>({name,sequence:previous.sequence+1}));
   if (!result) return <div className="empty-preview"><h2>{text(locale,"Preparing your wall art")}</h2><p>{text(locale,"Loading the CAD engine and checking each part.")}</p></div>;
-  return <div className="model-preview">
+  return <div className="model-preview" onKeyDown={e=>{if(tools&&e.key==='Escape')closeTools();}}>
     <div className="model-canvas" role="img" aria-label={locale==='it'?`Pannello assemblato, ${result.parts.length} parti separate. Millimetri.`:`Wall art assembly, ${result.parts.length} separate parts. Millimeters.`}>
-      {/* Keep the last on-demand frame when Chromium composites the overlapping drawer. */}
       {contextLost ? <>{fallback(locale)}<button onClick={()=>setContextLost(false)}>{text(locale,"Restore preview")}</button></> : <PreviewBoundary locale={locale}><Canvas orthographic frameloop="demand" dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }} fallback={fallback(locale)}
         onCreated={({ gl }) => { gl.domElement.addEventListener('webglcontextlost', () => setContextLost(true), { once: true }); }}>
-        <Scene result={result} action={action} wire={wire} light={presentation?light:null} offset={exploded?distance:0}/>
+        <Scene result={result} action={action} pan={pan} wire={wire} light={presentation?light:null} offset={exploded?distance:0}/>
       </Canvas></PreviewBoundary>}
     </div>
-    <div className="camera-actions" aria-label={text(locale,"Preview camera")}>{cameraActions.slice(0,7).map(name => <button type="button" key={name} onClick={() => run(name)}>{text(locale,name)}</button>)}
-      <button popoverTarget="display-options">{text(locale,"View tools")}</button>
-      <Room locale={locale} result={result}/>
+    <div className="camera-actions" role="group" aria-label={text(locale,"Preview camera")}>
+      <button aria-pressed={!pan} onClick={()=>setPan(false)}>{locale==='it'?'Orbita':'Orbit'}</button>
+      <button aria-pressed={pan} onClick={()=>setPan(true)}>{locale==='it'?'Sposta':'Pan'}</button>
+      <button onClick={()=>run('Fit view')}>{text(locale,'Fit view')}</button>
+      <button ref={toggle} aria-expanded={tools} aria-controls="display-options" onClick={()=>setTools(!tools)}>{text(locale,"View tools")}</button>
     </div>
-    <div className="support-dialog" popover="auto" id="display-options">
-      <div className="support-dialog-header"><h2>{text(locale,"Preview only")}</h2><button popoverTarget="display-options">{text(locale,"Close tools")}</button></div>
-      <div className="model-actions">{cameraActions.slice(7).map(name=><button key={name} onClick={()=>run(name)}>{text(locale,name)}</button>)}</div>
+    <aside hidden={!tools} id="display-options">
+      <div className="support-dialog-header"><h2>{text(locale,"Preview only")}</h2><button onClick={closeTools}>{text(locale,"Close tools")}</button></div>
+      <div className="view-buttons">{cameraActions.slice(1).map(name=><button key={name} onClick={()=>run(name)}>{text(locale,name)}</button>)}
+        <Room locale={locale} result={result}/>
+      </div>
       <p><label><input type="checkbox" checked={wire} onChange={()=>setWire(!wire)}/> {text(locale,"Wireframe")} </label></p>
       <p><label><input type="checkbox" checked={presentation} onChange={()=>setPresentation(!presentation)}/> {text(locale,"Presentation light")} </label></p>
       {presentation&&<label className="parameter-field">{text(locale,"Light azimuth (")}{light}°)<input type="range" min={0} max={360} step={5} value={light} onChange={e=>setLight(e.target.valueAsNumber)}/></label>}
       <p><label><input type="checkbox" checked={exploded} onChange={()=>setExploded(!exploded)}/> {text(locale,"Exploded view")} </label></p>
       {exploded&&<label className="parameter-field">{text(locale,"Separate alternate parts (")}{distance} mm)<input type="range" min={0} max={100} step={5} value={distance} onChange={e=>setDistance(e.target.valueAsNumber)}/></label>}
-    </div>
+    </aside>
   </div>;
 }

@@ -1,4 +1,4 @@
-/* Gridline: one viewport workspace, cobalt shell, and a single native settings drawer. */
+/* Gridline: cobalt shell, settings column and responsive preview. */
 :root {
   font-family: "Segoe UI", system-ui, sans-serif;
   font-size: 15px; line-height: 1.5; color-scheme: light;
@@ -46,21 +46,18 @@ a:hover { text-decoration: underline; }
 #theme-mode { font-size: 12px; }
 .use-system { font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
 #workspace { flex: 1; min-height: 360px; min-width: 0; }
-.workspace { position: relative; height: 100%; min-height: 360px; }
-.workspace-preview { position: absolute; inset: 0; background: var(--preview); }
-.preview-heading { position: absolute; inset: 0 0 auto; padding: 20px 24px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.workspace { height: 100%; display: grid; grid-template-columns: auto minmax(0,1fr); grid-template-rows: 100%; }
+.workspace-preview { display:flex; flex-direction:column; background: var(--preview); min-width:0; }
+.preview-heading { padding: 12px 18px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .preview-heading h1 { font-size: 14px; font-weight: 600; }
 .preview-heading span { color: var(--secondary); font-size: 12px; }
-.preview-stage { position: absolute; inset: 72px 0 52px; display: grid; place-items: safe center; padding: 16px 24px; overflow: auto; }
-/* Keep foundation explanations reachable above the overlay without resizing the canvas. */
-.workspace:has(.settings-drawer[open]):not(:has(.model-preview)) .preview-stage { bottom: 50%; }
+.preview-stage { position:relative; flex:1; min-height:0; display:grid; place-items:safe center; overflow:auto; }
 .empty-preview { max-width: 390px; padding: 16px; text-align: center; background: var(--preview); }
 .empty-preview h2 { font-size: 36px; font-weight: 400; line-height: 1.15; letter-spacing: -.8px; margin-bottom: 14px; text-wrap: balance; }
 .empty-preview p { max-width: 32ch; margin-inline: auto; color: var(--secondary); font-size: 14px; line-height: 1.7; }
 .preview-grid { background-image: radial-gradient(var(--line) .7px,transparent .7px); background-size: 20px 20px; }
-.grid-caption { position: absolute; left: 24px; top: 56px; color: var(--secondary); background: var(--preview); font-size: 12px; max-width: calc(100% - 48px); }
-/* Errors remain outside details. Their own bounded region cannot trap the drawer. */
-.workspace-notices { position: absolute; z-index: 2; top: 78px; left: 24px; width: min(560px,calc(100% - 48px)); max-height: calc(50% - 78px); overflow: auto; }
+.grid-caption { padding: 0 16px; color: var(--secondary); background: var(--preview); font-size: 12px; }
+.workspace-notices { max-height: 30%; overflow:auto; border-top:1px solid var(--line); }
 .workspace-notices:empty { display: none; }
 .notice { background: var(--surface); border: 1px solid var(--boundary); padding: 16px; overflow-wrap: anywhere; }
 .notice + .notice { margin-top: 8px; }
@@ -68,14 +65,15 @@ a:hover { text-decoration: underline; }
 .notice p { margin-top: 8px; font-size: 13px; }
 .notice button { margin-top: 12px; max-width: 100%; }
 .field-error { color: var(--error); }
-.settings-drawer { position: absolute; bottom: 0; width: 100%; max-height: 50%; display: flex; flex-direction: column; z-index: 3; color: var(--text); background: var(--surface); border-top: 1px solid var(--line); }
-.settings-drawer > summary { flex: none; min-height: 52px; padding: 14px 24px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.settings-drawer { order:-1; width:clamp(300px,26vw,380px); background:var(--surface); border-right:1px solid var(--line); overflow:auto; }
+.settings-drawer:not([open]) { width:56px; }
+.settings-drawer:not([open]) > summary { writing-mode:vertical-rl; padding:18px; }
+.settings-drawer > summary { position:sticky; top:0; z-index:1; min-height:52px; padding:14px 18px; font-size:13px; font-weight:600; cursor:pointer; }
+.settings-drawer { scroll-padding-top:60px; }
 .settings-drawer > summary:hover,.settings-drawer[open] > summary { background: var(--selected); }
 .settings-drawer[open] > summary { color: var(--accent); border-bottom: 1px solid var(--line); }
 .settings-drawer > summary:focus-visible { outline-offset: -5px; }
-/* Native details has an anonymous content box: cap the content against its container. */
-.workspace { container-type: size; }
-.settings-content { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 28px; max-height: min(340px,calc(50cqh - 53px)); overflow: auto; padding: 20px 24px 24px; }
+.settings-content { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; padding:18px; overflow-wrap:anywhere; }
 .settings-group { min-width: 0; font-size: 13px; }
 .settings-group h2 { font-size: 13px; font-weight: 600; margin-bottom: 14px; }
 .settings-group p { color: var(--secondary); line-height: 1.6; }
@@ -93,8 +91,9 @@ legend { font-size: 12px; color: var(--secondary); margin-bottom: 8px; }
 .workspace-summaries > div { display: flex; justify-content: space-between; gap: 16px; }
 .workspace-summaries dt { color: var(--secondary); }
 .workspace-summaries dd { text-align: right; font-variant-numeric: tabular-nums; }
-/* Tool controls use the same drawer and tokens, with one full-width parameter row. */
-.wall-art-controls { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 20px; }
+.wall-art-controls .parameter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.wall-art-controls .parameter-field:only-child { grid-column:1/-1; }
+.wall-art-controls .parameter-field label { margin-bottom:auto; }
 .surface-shape-controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); gap: 28px; }
 .surface-shape-controls > section { min-width: 0; }
 .surface-shape-controls input[type="range"] { width: 100%; min-height: 44px; padding: 0; accent-color: var(--accent); }
@@ -109,28 +108,31 @@ legend { font-size: 12px; color: var(--secondary); margin-bottom: 8px; }
 .design-file-label { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
 .design-file-label input { max-width: 100%; min-height: 44px; }
 .design-file-label input::file-selector-button { min-height: 44px; color: var(--text); background: var(--surface); border: 1px solid var(--boundary); border-radius: 4px; padding: 8px; margin-right: 8px; }
-.model-preview { position: absolute; inset: 0; }
-.model-canvas { position: absolute; inset: 0; }
-.camera-actions { position: absolute; right: 24px; top: 0; max-width: min(440px,calc(100% - 48px)); display: flex; justify-content: end; flex-wrap: wrap; gap: 6px; }
-.camera-actions button { font-size: 12px; }
-/* Keep all nine controls above the mode switch even with wider system fonts. */
-@media (width >=960px) {
-  .camera-actions { display: grid; grid-template-columns: repeat(5, max-content); max-width: calc(100% - 48px); }
-}
-.camera-actions .room-view { width: min(1100px,100% - 24px); }
+.model-preview { position:absolute; inset:0; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:minmax(0,1fr) auto; }
+.model-canvas { position:relative; min-height:0; cursor:grab; }
+.model-canvas:active { cursor:grabbing; }
+.camera-actions,.preview-mode { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; padding:6px 8px 12px; font-size:13px; }
+.camera-actions { grid-column:1; }
+#display-options { grid-column:2; grid-row:1/3; width:clamp(234px,20vw,300px); overflow:auto; padding:14px; background:var(--surface); border-left:1px solid var(--line); font-size:13px; }
+#display-options h2 { font-size:14px; }
+#display-options label { min-height:44px; display:flex; align-items:center; gap:8px; }
+.view-buttons { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin:16px 0; }
+.view-buttons button,.camera-actions button { padding-inline:8px; }
+.view-buttons > button:nth-child(7),.view-buttons > button:last-of-type { grid-column:1/-1; }
+.room-view { width: min(1100px,100% - 24px); }
 .room-wall { width: min(100%,75dvh); aspect-ratio: 5/4; margin: 12px auto; }
-.workspace:has(.model-preview) .workspace-notices { max-width: min(420px,calc(100% - 48px)); }
-.notice[aria-label="Model status"] { padding: 8px 12px; }
-.notice[aria-label="Model status"] p:first-child { margin-top: 0; }
-.preview-layer { position: absolute; inset: 0; }
+.workspace-notices .notice { border:0; padding:10px 16px; display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; }
+.workspace-notices .notice > * { margin:0; }
+.preview-layer { position:absolute; inset:0; display:grid; place-items:center; }
+.preview-mode + .preview-layer { top:62px; }
 .preview-layer[hidden] { display: none; }
-.preview-mode { position: absolute; right: 24px; top: 102px; z-index: 1; display: flex; gap: 6px; }
-.preview-mode button[aria-pressed="true"] { background: var(--selected); color: var(--accent); border-color: var(--accent); font-weight: 650; }
-.workspace:has(.numbered-plan) .workspace-notices { max-height: 144px; }
-.numbered-plan { position: absolute; inset: 160px 0 0; overflow: auto; padding: 16px 24px 24px; }
+.preview-mode { position:absolute; inset:0 0 auto; }
+.preview-mode button[aria-pressed="true"],.camera-actions button:is([aria-pressed=true],[aria-expanded=true]) { background: var(--selected); color: var(--accent); border-color: var(--accent); font-weight: 650; }
+.numbered-plan { position:absolute; inset:62px 0 0; overflow:auto; padding:16px; }
 .plan-drawing { display: block; width: 100%; height: max(280px,45vh); }
 .part-detail { display: block; width: 100%; height: 180px; margin-top: 16px; }
-.layout-advanced, details.kit { margin: 24px 0; }
+.layout-advanced, details.kit { margin:12px 0; border-top:1px solid var(--line); }
+.layout-advanced + .layout-advanced { margin-top:-12px; }
 .layout-advanced > summary, details.kit > summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
 .plan-part { fill: var(--surface); stroke: var(--boundary); stroke-width: .45; }
 .plan-part.selected { fill: var(--selected); stroke: var(--accent); stroke-width: .9; }
@@ -145,12 +147,14 @@ legend { font-size: 12px; color: var(--secondary); margin-bottom: 8px; }
 .layout-policies label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .layout-policies p { max-width: 75ch; }
 @media (width <960px) {
-  /* Keep controls above the model. Tab and touch scrolling reach offscreen actions. */
-  .workspace:has(.model-preview) .workspace-notices { max-height: 108px; }
-  .camera-actions { top: 126px; right: 16px; max-width: calc(100% - 32px); flex-wrap: nowrap; justify-content: start; overflow-x: auto; padding: 4px; }
-  .camera-actions button { flex: none; }
-  .preview-mode { top: 190px; right: 16px; }
-  .numbered-plan { inset: 246px 0 0; padding: 16px; }
+  .workspace { display:flex; flex-direction:column; }
+  .workspace-preview { flex:1; min-height:440px; }
+  .workspace .settings-drawer { width:100%; max-height:42dvh; flex:none; border-bottom:1px solid var(--line); }
+  .settings-drawer:not([open]) > summary { writing-mode:horizontal-tb; padding:14px 16px; }
+  .model-preview { grid-template-columns:100%; grid-template-rows:minmax(0,1fr) auto auto; }
+  #display-options { grid-column:1; grid-row:3; width:100%; max-height:24dvh; border:0; border-top:1px solid var(--line); }
+  .workspace-preview:has(#display-options:not([hidden])) { min-height:calc(440px + 24dvh); }
+  .camera-actions { font-size:12px; gap:4px; }
 }
 .support-dialog { width: min(640px,calc(100% - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 24px; overflow: auto; overflow-wrap: anywhere; color: var(--text); background: var(--surface); border: 1px solid var(--boundary); border-radius: 4px; }
 .support-dialog::backdrop { background: rgb(0 0 0 / 55%); }
@@ -180,12 +184,9 @@ body:has(.support-dialog[open]) { overflow: hidden; }
   .preview-heading { padding: 16px; }
   .preview-heading span { font-size: 11px; }
   .empty-preview h2 { font-size: 28px; }
-  .preview-stage { padding-inline: 16px; }
-  .grid-caption { top: 48px; left: 16px; }
   .settings-content { grid-template-columns: 1fr; padding: 16px; }
   .settings-drawer > summary { padding-inline: 16px; }
   .support-dialog { padding: 16px; }
-  .workspace-notices { left: 16px; width: calc(100% - 32px); }
 }
 @media (forced-colors: active) { .theme-toggle .selected-icon { outline: 2px solid ButtonText; } }
 .kit fieldset { min-width: 0; margin: 12px 0; padding: 8px; border: 1px solid currentColor; }

@@ -1,5 +1,7 @@
 # Product direction
 
+See [Wall art workspace](specs/wall-art-workspace.md) for the current editor layout and starter.
+
 ## Goal
 
 Local help and reviewed diagnostics are available without an account.

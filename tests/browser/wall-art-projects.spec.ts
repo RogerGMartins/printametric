@@ -65,11 +65,11 @@ test('AC9/10/12 manual copy, narrow gallery open and Room Back',async({page})=>{
   await button(page,'Projects').click();await expect(page.locator('.projects')).toContainText('Based on Trial by Maker');
   expect(await page.locator('.projects').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
   await page.keyboard.press('Escape');await expect(button(page,'Projects')).toBeFocused();await page.locator('.settings-drawer > summary').click();
-  await button(page,'Room view').click();await expect(page).toHaveURL(/#design\?mode=room$/);await page.goBack();
+  await button(page,'View tools').click();await button(page,'Room view').click();await expect(page).toHaveURL(/#design\?mode=room$/);await page.goBack();
   await expect(button(page,'Room view')).toBeFocused();expect(leaked).toEqual([]);
 });
 async function visit(p:Page){
-  await p.locator('.settings-drawer > summary').click();
+  if(!await p.locator('.settings-drawer[open]').count())await p.locator('.settings-drawer > summary').click();
   await expect(button(p,'Save design JSON')).toBeEnabled({timeout:120000});
   await button(p,'Projects').click();
   await expect(button(p,'Save project')).toBeEnabled();

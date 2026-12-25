@@ -24,7 +24,7 @@ async function save(page:Page){
 test('palette, weight and inspection keep accepted geometry',async({page},info)=>{
   test.setTimeout(120000);
   await page.goto('/');
-  const drawer=page.locator('.settings-drawer > summary');await drawer.click();
+  const drawer=page.locator('.settings-drawer > summary');
   await load(page,{modelSchemaVersion:5,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,width:100,height:100},palette:defaultPalette()});
   const workers=page.workers();
   await page.getByText('Colours',{exact:true}).press('Enter');
@@ -41,6 +41,7 @@ test('palette, weight and inspection keep accepted geometry',async({page},info)=
   expect(page.workers()).toEqual(workers);
   await drawer.click();
   await page.getByText('View tools',{exact:true}).click();await page.getByLabel('Wireframe').check();await page.keyboard.press('Escape');
+  await page.getByText('View tools',{exact:true}).click();
   const room=page.getByRole('button',{name:'Room view'});await room.click();
   await expect(page.getByRole('dialog')).toBeVisible();await page.screenshot({path:info.outputPath('room.png')});
   await page.keyboard.press('Escape');await expect(room).toBeFocused();
@@ -53,7 +54,7 @@ test('palette, weight and inspection keep accepted geometry',async({page},info)=
 });
 
 test('movement points support keyboard editing, limits and one action undo',async({page})=>{
-  test.setTimeout(120000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
+  test.setTimeout(120000);await page.goto('/');
   await load(page,{modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,width:100,height:100,topRatio:.6}});
   await page.getByText('Movement',{exact:true}).press('Enter');
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
@@ -70,7 +71,7 @@ test('movement points support keyboard editing, limits and one action undo',asyn
 });
 
 test('movement handles use assembly coordinates, cancel and undo independently',async({page},info)=>{
-  test.setTimeout(150000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
+  test.setTimeout(150000);await page.goto('/');
   const points=Array.from({length:8},(_,i)=>({...newInfluence(DEFAULT_PARAMETERS_V4,`p${i}`),strength:i%2?-2:3,radius:65,fade:100,opening:i/4-1}));
   await load(page,{modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,points}});
   await page.getByText('Movement',{exact:true}).press('Enter');
@@ -99,16 +100,20 @@ test('movement handles use assembly coordinates, cancel and undo independently',
 });
 
 test('fresh generator 4 uses the approved starter and saves actual accepted parameters',async({page})=>{
-  test.setTimeout(120000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
-  await expect(page.getByLabel('Top size (%)',{exact:true})).toHaveValue('12');
+  test.setTimeout(120000);await page.goto('/');
+  await expect(page.getByLabel('Top size (%)',{exact:true})).toHaveValue('10');
   await expect(page.getByRole('button',{name:'Save design JSON',exact:true})).toBeEnabled({timeout:120000});
-  expect(parseVersionedDesign(await save(page))).toEqual({modelSchemaVersion:5,generatorVersion:4,parameters:DEFAULT_PARAMETERS_V4,palette:defaultPalette()});
-  await expect(page.getByLabel('Model status')).toContainText('Accepted generator 4 · wave · 100 parts');
+  const palette=defaultPalette();
+  palette.colours[0]='#E5E0D5';
+  expect(parseVersionedDesign(await save(page))).toEqual({modelSchemaVersion:5,generatorVersion:4,
+    parameters:{...DEFAULT_PARAMETERS_V4,width:250,height:250,gap:2.5,family:'dome',minimumRelief:12,depth:43,plinthEnabled:false,concavity:1,topRatio:.1},
+    palette:{...palette,bandCount:1}});
+  await expect(page.getByLabel('Model status')).toContainText('Accepted generator 4 · dome · 25 parts');
   await expect(page.locator('.model-canvas canvas')).toBeVisible();
 });
 
 test('every family and arm count stays keyboard-editable while surface amplitude is inactive',async({page})=>{
-  test.setTimeout(120000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
+  test.setTimeout(120000);await page.goto('/');
   await load(page,{...small,parameters:{...small.parameters,depth:0,concavity:1}});
   const family=page.getByLabel('Surface family');
   for(const value of ['wave','dunes','ring','dome','spiral','ridges','random']){
@@ -159,7 +164,7 @@ for(const colorScheme of ['light','dark'] as const)test(`320px ${colorScheme} su
 });
 
 test('invalid bare material retains the source; floor-only failure remains a map-only part',async({page})=>{
-  test.setTimeout(120000);await page.goto('/');await page.locator('.settings-drawer > summary').click();await load(page,small);
+  test.setTimeout(120000);await page.goto('/');await load(page,small);
   const original=await save(page);
   const bad={...small,parameters:{...small.parameters,plinthEnabled:false,minimumRelief:.5,depth:.1}};
   await page.getByLabel('Load design JSON').setInputFiles({name:'thin.json',mimeType:'application/json',buffer:Buffer.from(serializeVersionedDesign(bad))});
@@ -191,7 +196,7 @@ for(const sourceVersion of [1,2] as const)for(const colorScheme of ['light','dar
 
 test('curved generator 3 downloads STEP, STL and 3MF only on explicit actions',async({page})=>{
   test.setTimeout(120000);let downloads=0;page.on('download',()=>downloads++);
-  await page.goto('/');await page.locator('.settings-drawer > summary').click();await load(page,{...small,parameters:{...small.parameters,stepBlend:0}});
+  await page.goto('/');await load(page,{...small,parameters:{...small.parameters,stepBlend:0}});
   expect(downloads).toBe(0);
   for(const format of ['STEP','STL','3MF']){
     const promise=page.waitForEvent('download');await page.getByRole('button',{name:`Export ${format}`,exact:true}).click();

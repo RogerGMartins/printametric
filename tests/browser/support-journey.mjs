@@ -6,7 +6,7 @@ export async function verifySupportDialogs(page, baseURL, expectedLicense, theme
   await page.goto('about:blank');
   await page.goto(baseURL);
   await selectTheme(page, theme);
-  await page.locator('.settings-drawer > summary').click();
+  if (!await page.locator('.settings-drawer[open]').count()) await page.locator('.settings-drawer > summary').click();
   await page.getByRole('checkbox', { name: 'Show workspace tips' }).uncheck();
   const originalHistory = await page.evaluate(() => history.length);
   const originalURL = page.url();

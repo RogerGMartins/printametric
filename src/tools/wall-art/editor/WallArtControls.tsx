@@ -1,5 +1,5 @@
 import {italianFailure,text} from './messages.ts';
-/** Versioned model controls within the existing bottom disclosure. */
+/** Versioned model controls in the settings column. */
 import { PARAMETER_NAMES, PARAMETER_RULES } from '../model/parameters.ts';
 import { NUMERIC_NAMES_V2, NUMERIC_RULES_V2, OUTLINES, LAYOUTS, SIZE_SHORTCUTS } from '../model/parameters-v2.ts';
 import type { WallArtEditor } from './useWallArt.ts';

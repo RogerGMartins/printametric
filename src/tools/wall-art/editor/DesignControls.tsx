@@ -61,7 +61,7 @@ export function DesignControls({editor}:{editor:WallArtEditor}){
     <details className="layout-advanced"><summary>{text(editor.locale,"Design and presets")}</summary>
       <p>{text(editor.locale,"Baseline:")} {editor.baseline.name}</p>
       <div className="model-actions">
-        <button disabled={!editor.ready} onClick={()=>{if(window.confirm('Start a new 500 mm design? Unsaved changes will be lost.'))editor.newDesign();}}>{text(editor.locale,"New design")}</button>
+        <button disabled={!editor.ready} onClick={()=>{if(window.confirm(it?'Nuovo progetto 5 × 5 (250 mm)? Le modifiche non salvate andranno perse.':'Start a new 5 × 5 design (250 mm)? Unsaved changes will be lost.'))editor.newDesign();}}>{text(editor.locale,"New design")}</button>
         <button disabled={!editor.ready} onClick={randomDesign}>{text(editor.locale,"Random design")}</button>
         <button disabled={!editor.ready} onClick={()=>editor.preset(editor.baseline,true)}>{text(editor.locale,"Reset design")}</button>
         {(Object.keys(editor.sections) as (keyof typeof editor.sections)[]).map(section=><button key={section} disabled={!editor.ready} onClick={()=>editor.resetSection(section)}>{text(editor.locale,"Reset")} {section}</button>)}

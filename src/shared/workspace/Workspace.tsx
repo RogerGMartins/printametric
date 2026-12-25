@@ -1,4 +1,4 @@
-// Full-window preview and one native drawer. Shell/tool data arrive through props.
+// Settings column and preview. Shell/tool data arrive through props.
 import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { WorkspaceDisplay } from './WorkspaceDisplay';
@@ -38,7 +38,6 @@ export function Workspace({ content, title, headingRef, notices, availability, p
       <header className="preview-heading"><h1 ref={headingRef} tabIndex={-1}>{title}</h1><span>{previewStatus ?? 'Preview · No generated model'}</span></header>
       <div className="preview-stage">{preview ?? <div className="empty-preview"><h2>{content.heading}</h2><p>{content.description}</p></div>}</div>
       {preferences.previewBackground === 'grid' && <p className="grid-caption">{it?'Griglia decorativa, non in scala.':'Decorative grid — not to scale.'}</p>}
-    </section>
     <div className="workspace-notices" role="status">
       {notices}
       {errors.settingsOpen && <section className="notice field-error"><h2>Error</h2><p id="settings-error">{errors.settingsOpen}</p></section>}
@@ -47,6 +46,7 @@ export function Workspace({ content, title, headingRef, notices, availability, p
       {errors.previewBackground && <section className="notice field-error"><h2>Error</h2><p id="background-error">{errors.previewBackground}</p>
         <button type="button" onClick={() => review('background')}>Review Preview background</button></section>}
     </div>
+    </section>
     <details className="settings-drawer" open={preferences.settingsOpen} onToggle={event => {
       if (event.currentTarget.open !== preferences.settingsOpen) onChange('settingsOpen', event.currentTarget.open);
     }}>

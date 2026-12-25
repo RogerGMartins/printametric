@@ -11,6 +11,12 @@ export function defaultPalette():Palette {
     colours:['#245A81','#D9A45B','#E5E0D5',...Array(5).fill('#808080')],
     labels:Array.from({length:8},(_,i)=>`Colour ${i+1}`)};
 }
+export function starterPalette():Palette {
+  const palette = defaultPalette();
+  palette.bandCount = 1;
+  palette.colours[0] = '#E5E0D5';
+  return palette;
+}
 function invalid():never { throw new DesignError('PARAMETER','Check the colour settings, eight hex colours and labels.'); }
 function hex(v:unknown) { return typeof v==='string' && /^#[0-9A-F]{6}$/.test(v) ? v : invalid(); }
 function slots(value:unknown, read:(item:unknown)=>string) {

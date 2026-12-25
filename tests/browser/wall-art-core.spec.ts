@@ -7,7 +7,7 @@ import { DEFAULT_PARAMETERS } from '../../src/tools/wall-art/model/parameters.ts
 // The core regressions intentionally exercise generator 1, including its camera
 // and original file/export contracts. New sessions now start with generator 4.
 async function openLegacyDesign(page:Page){
-  await page.goto('/');await page.locator('.settings-drawer > summary').click();
+  await page.goto('/');
   await page.getByLabel('Load design JSON').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(serializeDesign({...DEFAULT_PARAMETERS}))});
   await expect(page.getByRole('button',{name:'Preview upgrade to generator 4'})).toBeEnabled({timeout:30000});
   await page.locator('.settings-drawer > summary').click();
@@ -15,6 +15,8 @@ async function openLegacyDesign(page:Page){
 
 // Measure the rendered silhouette, without exposing camera internals in production.
 async function silhouette(page: Page) {
+  const width = await page.locator('.model-canvas').evaluate(el => el.clientWidth);
+  await expect(page.locator('.model-canvas canvas')).toHaveJSProperty('width', width);
   return page.locator('.model-canvas canvas').evaluate(async (canvas: HTMLCanvasElement) => {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const bitmap = await createImageBitmap(canvas);
@@ -36,6 +38,7 @@ for (const action of ['Zoom in', 'Zoom out', 'Rotate left', 'Rotate right']) {
   test(`${action} runs once per activation across generation and resize`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openLegacyDesign(page);
+    await page.getByRole('button',{name:'View tools'}).click();
     await page.getByRole('button', { name: 'Fit view', exact: true }).click();
     const initial = await silhouette(page);
     const button = page.getByRole('button', { name: action, exact: true });
@@ -44,16 +47,20 @@ for (const action of ['Zoom in', 'Zoom out', 'Rotate left', 'Rotate right']) {
     expect(activated[0]).toBeGreaterThan(100);
     expect(activated).not.toEqual(initial);
     await page.locator('.settings-drawer > summary').click();
+    // The open column narrows the canvas. Compare like-sized views across edits.
+    const withSettings = await silhouette(page);
     for (const seed of ['2', '3']) {
       // Seed changes the accepted revision but deliberately preserves geometry in v1.
       await page.getByLabel('Seed', { exact: true }).fill(seed);
       await page.getByLabel('Seed', { exact: true }).press('Enter');
       await expect(page.getByRole('button', { name: 'Export STL', exact: true })).toBeEnabled();
-      expect(await silhouette(page)).toEqual(activated);
+      expect(await silhouette(page)).toEqual(withSettings);
     }
     await page.locator('.settings-drawer > summary').click();
+    await expect.poll(() => silhouette(page)).toEqual(activated);
     await page.setViewportSize({ width: 1360, height: 800 });
-    await expect(page.locator('.model-canvas canvas')).toHaveJSProperty('width', 1360);
+    const viewport=await page.locator('.model-canvas').evaluate(el=>el.clientWidth);
+    await expect(page.locator('.model-canvas canvas')).toHaveJSProperty('width', viewport);
     const resized = await silhouette(page);
     for (let axis = 0; axis < 2; axis++) expect(Math.abs(resized[axis]! - activated[axis]!)).toBeLessThanOrEqual(2);
     await button.focus(); await button.press('Enter');
@@ -78,6 +85,7 @@ test('core controls, retained revisions, JSON recovery, camera and all assembled
   page.on('pageerror', error => errors.push(error.message)); page.on('download', d => downloads.push(d.suggestedFilename()));
   await openLegacyDesign(page);
   await expect(page.locator('canvas')).toHaveCount(1);
+  await page.getByRole('button',{name:'View tools'}).click();
   for (const name of ['Front view', 'Rotate left', 'Rotate right', 'Zoom in', 'Zoom out', 'Isometric view', 'Fit view']) await page.getByRole('button', { name, exact: true }).click();
   await page.locator('.settings-drawer > summary').click();
   await expect(page.locator('dd')).toHaveText(['497.5 × 497.5 × 30 mm', '100', 'Not available']);
@@ -128,7 +136,7 @@ test('core controls, retained revisions, JSON recovery, camera and all assembled
 test('failed kernel retains controls and allows explicit ungenerated save; Retry recovers', async ({ page }) => {
   await page.route('**/*.wasm*', route => route.abort());
   await page.goto('/'); await expect(page.getByText('CAD unavailable.', { exact: true })).toBeVisible({ timeout: 30_000 });
-  await page.locator('.settings-drawer > summary').click();
+  await expect(page.locator('.settings-drawer')).toHaveAttribute('open','');
   await expect(page.getByRole('button', { name: 'Export STEP' })).toBeDisabled();
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'Save ungenerated parameters' }).click();
   expect((await pending).suggestedFilename()).toBe('wall-art-ungenerated.json');
@@ -146,7 +154,7 @@ test('CAD and exports remain usable without WebGL', async ({ page }) => {
   });
   await page.goto('/'); await expect(page.getByText('Model ready.', { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('heading', { name: '3D preview unavailable' })).toBeVisible();
-  await page.locator('.settings-drawer > summary').click(); await expect(page.getByRole('button', { name: 'Export STL' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Export STL' })).toBeEnabled();
 });
 
 test('independent 3MF reader preserves all 100 assembly placements at millimeter scale', async ({ page, context }) => {
@@ -171,15 +179,22 @@ test('independent 3MF reader preserves all 100 assembly placements at millimeter
   } finally { await reader.close(); }
 });
 
-test('the rendered model stays visible above the open settings drawer', async ({ page }) => {
-  await page.goto('/'); await expect(page.getByText('Model ready.', { exact: true })).toBeVisible({ timeout: 30_000 });
+test('WS-1/4: the rendered model stays beside settings and responds to pan and fit', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/'); await expect(page.getByText('Model ready.', { exact: true })).toBeVisible({ timeout: 120_000 });
   await page.getByRole('button', { name: 'Fit view', exact: true }).click();
-  await page.locator('.settings-drawer > summary').click();
   const stage = await page.locator('.model-canvas').boundingBox();
   const drawer = await page.locator('.settings-drawer').boundingBox();
   if (!stage || !drawer) throw new Error('Missing preview bounds');
   // Inspect the composited image, not merely canvas existence or its hidden buffer.
-  const image = await page.screenshot({ clip: { ...stage, height: drawer.y - stage.y } });
+  expect(stage.x).toBeGreaterThanOrEqual(drawer.x+drawer.width);
+  const image = await page.screenshot({ clip:stage });
+  await page.getByRole('button',{name:'Pan',exact:true}).click();
+  const x=stage.x+stage.width/2,y=stage.y+stage.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+60,y);await page.mouse.up();
+  expect((await page.screenshot({clip:stage})).equals(image)).toBe(false);
+  await page.getByRole('button',{name:'Fit view'}).click();
+  expect((await page.screenshot({clip:stage})).equals(image)).toBe(true);
   const neutralPixels = await page.evaluate(async encoded => {
     const blob = await (await fetch(`data:image/png;base64,${encoded}`)).blob();
     const bitmap = await createImageBitmap(blob);

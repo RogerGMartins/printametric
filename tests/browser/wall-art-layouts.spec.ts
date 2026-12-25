@@ -12,7 +12,7 @@ test('import during CAD download does not inherit the cancelled startup signal',
   const downloadGate=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/*.wasm',async route=>{await downloadGate;await route.continue();});
   try {
-    await page.goto('/');await page.locator('.settings-drawer > summary').click();
+    await page.goto('/');
     const bytes=serializeVersionedDesign({modelSchemaVersion:2,generatorVersion:2,parameters:{...DEFAULT_PARAMETERS_V2,width:100,height:100,topRatio:1}});
     await page.getByLabel('Load design JSON').setInputFiles({name:'startup.json',mimeType:'application/json',buffer:Buffer.from(bytes)});
     release();
@@ -52,7 +52,7 @@ for(const colorScheme of ['light','dark'] as const)test(`narrow ${colorScheme} l
 });
 
 test('cancelled generation and denied export quota retain the accepted design',async({page})=>{
-  test.setTimeout(90000);await page.goto('/');await page.locator('.settings-drawer > summary').click();
+  test.setTimeout(90000);await page.goto('/');
   const definition={modelSchemaVersion:2 as const,generatorVersion:2 as const,parameters:{...DEFAULT_PARAMETERS_V2,width:100,height:100,topRatio:1}};
   await page.getByLabel('Load design JSON').setInputFiles({name:'retained.json',mimeType:'application/json',buffer:Buffer.from(serializeVersionedDesign(definition))});
   await expect(page.getByLabel('Panel width (mm)')).toHaveValue('100',{timeout:30000});
@@ -71,7 +71,6 @@ test('cancelled generation and denied export quota retain the accepted design',a
 test('every outline and layout, numbered lookup, exclusions and disk-backed export',async({page})=>{
   test.setTimeout(120000);
   await page.goto('/');await expect(page.getByText('Model ready.',{exact:true})).toBeVisible({timeout:30000});
-  await page.locator('.settings-drawer > summary').click();
   const bytes=serializeVersionedDesign({modelSchemaVersion:2,generatorVersion:2,parameters:{...DEFAULT_PARAMETERS_V2,width:100,height:100,topRatio:1}});
   await page.getByLabel('Load design JSON').setInputFiles({name:'layouts.json',mimeType:'application/json',buffer:Buffer.from(bytes)});
   await expect(page.getByLabel('Panel width (mm)')).toHaveValue('100');
@@ -120,7 +119,6 @@ test('every outline and layout, numbered lookup, exclusions and disk-backed expo
 test('v1 bytes survive cancelled upgrades and invalid v2 imports; confirmation is explicit',async({page})=>{
   test.setTimeout(90000);
   await page.goto('/');await expect(page.getByText('Model ready.',{exact:true})).toBeVisible({timeout:30000});
-  await page.locator('.settings-drawer > summary').click();
   const original=Buffer.from('\n '+new TextDecoder().decode(serializeDesign({...DEFAULT_PARAMETERS,width:100,height:100,topRatio:1}))+'\n');
   await page.getByLabel('Load design JSON').setInputFiles({name:'original.json',mimeType:'application/json',buffer:original});
   await expect(page.getByRole('button',{name:'Preview upgrade to generator 4'})).toBeEnabled();

@@ -15,6 +15,7 @@ Search by feature or topic. Read only the relevant section.
 - [wall-art-projects](wall-art-projects.md)
 - [wall-art-shape-surface](wall-art-shape-surface.md)
 - [wall-art-support](wall-art-support.md)
+- [wall-art-workspace](wall-art-workspace.md)
 - [wall-art](wall-art.md)
 - [website-definition](website-definition.md)
 - [website-foundation](website-foundation.md)

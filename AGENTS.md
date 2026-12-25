@@ -46,12 +46,9 @@ Use built-in build/plan for routine work. Use specifier, frontend, geometry, qa,
 and reviewer agents
 when requested or when the user explicitly asks for delegated work. Do not
 spawn agents automatically. Load skills only when their descriptions match.
-Use /spec, /design (UI changes), /plan-implementation, /implement, /verify, /review,
-and /ship for the development lifecycle. Use project-planning for linked plans
+Use project-planning for linked plans
 and tasks. A reviewed inline plan suffices for small fixes. Planning writes the plan and
-stops for user review; implementation requires approval of that plan. Invoking a
-specialist command explicitly requests that
-agent for its task; it does not authorize a nested fan-out of other agents.
+stops for user review; implementation requires approval of that plan.
 When delegation is requested, build owns integration and assigns disjoint file
 scopes against the same spec. Handoffs include acceptance IDs, contracts, changed
 files, verification evidence, and blockers. Only build edits shared dependency
@@ -62,12 +59,6 @@ For wall-art work, follow the active decision review workflow in
 `docs/specs/wall-art.md#active-decision-review`. Ask for unresolved decisions when
 reviewing, planning or implementing the affected spec. Reuse recorded answers and
 update affected specs when the user makes a decision.
-
-When a user request matches an available command, invoke that command with the
-requested scope; do not require the user to type it or merely read its prompt as
-a substitute. Use the command's configured agent and preserve approval gates and
-task boundaries. If command invocation is unavailable, explain the limitation
-before using a fallback. Do not invoke the same command again from its own run.
 
 ## Code Review Rules
 

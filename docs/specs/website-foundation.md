@@ -93,10 +93,8 @@ Design                                          Preview · No generated model
 ▸ Workspace settings
 ```
 
-The preview fills the width and available height below the header. One native
-bottom disclosure overlays it; opening settings does not resize the preview canvas.
-No max-width frame, side inspector, or reserved right gutter. The empty explanation
-remains reachable above the open panel, with scrolling when height is constrained.
+The [workspace layout](wall-art-workspace.md) supersedes the diagram above.
+The preview fills available space between the open columns. Short windows scroll.
 
 The panel contains display fields, unavailable tool sections, and a definition list
 of summaries. Use auto-fit columns without empty reserved tracks; use one column

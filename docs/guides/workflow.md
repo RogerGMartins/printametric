@@ -2,7 +2,9 @@
 
 ## Lifecycle
 
-| Stage | Entry point / owner | Required output |
+The shortcuts below are optional. Handle ordinary requests directly.
+
+| Stage | Optional shortcut / owner | Required output |
 | --- | --- | --- |
 | Specify | `/spec wall-art` -> specifier | `docs/specs/wall-art.md`: bounded parameter and mesh contracts, acceptance IDs, exclusions, test plan |
 | Design UI | `/design docs/specs/wall-art.md` -> frontend | UI section in that same spec: layout, controls, keyboard/mobile behavior, states |
@@ -15,8 +17,7 @@
 | Open PR | `/pr [files or task; title/body guidance]` -> build | Verify selected changes, commit on a feature branch, push, and return the PR URL |
 
 Use these stages for meaningful features; small fixes need only relevant steps.
-Do not make a separate spec, ceremony, or agent call for every edit. `/design`
-is for UI changes; a geometry-only fix does not need a UI design pass.
+Do not make a separate spec, ceremony, or agent call for every edit.
 
 After a task review, `/pr` authorizes commit, push, and PR creation for the selected
 scope. Arguments can name files or the completed task and suggest a title/body;

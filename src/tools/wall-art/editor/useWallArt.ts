@@ -1,12 +1,12 @@
 /** React owns drafts and download controls; DesignClient owns accepted revisions. */
 import { useEffect,useRef,useState } from 'react';
 import { downloadBytes } from '../../../shared/export/download.ts';
-import { DEFAULT_PARAMETERS_V4,newInfluence,type Influence } from '../model/parameters-v4.ts';
+import { STARTER_PARAMETERS,newInfluence,type Influence } from '../model/parameters-v4.ts';
 import { definitionDigest,geometryDefinition,type SavedDefinition,type DesignDefinition } from '../model/definition.ts';
 import {resizeOutline} from '../assets/settings.ts';
 import { assetFileBytes,parseSavedDesign,serializeVersionedDesign } from '../model/design-file.ts';
 import { proposeUpgradeV5,proposeUpgradeV6,proposeUpgradeV7 } from '../model/migrate-v4.ts';
-import { defaultPalette } from '../model/colour.ts';
+import { starterPalette } from '../model/colour.ts';
 import {emptyBindings,type Bindings} from '../integrations/materials.ts';
 import {validatePalette} from '../model/colour.ts';
 import type { ColourDesign } from '../model/definition.ts';
@@ -20,8 +20,8 @@ import {advance,empty} from '../projects/history.ts';
 import {useProjects} from '../projects/useProjects.ts';
 import {decode,designOf,encode,fresh,project,source,type Project} from '../projects/document.ts';
 
-const initial:Extract<DesignDefinition,{generatorVersion:4}>={modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4}};
-const factory:ColourDesign={...initial,modelSchemaVersion:5,palette:defaultPalette()};
+const initial:Extract<DesignDefinition,{generatorVersion:4}>={modelSchemaVersion:4,generatorVersion:4,parameters:{...STARTER_PARAMETERS}};
+const factory:ColourDesign={...initial,modelSchemaVersion:5,palette:starterPalette()};
 type Baseline={name:string;design:ColourDesign};
 const defaults={name:'Factory',design:factory};
 type Transaction={design:ColourDesign;baseline:Baseline};

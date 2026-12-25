@@ -37,7 +37,9 @@ export function App({ initialState, initialSystemScheme, navigation, languagePre
   }
   const wallArt = useWallArt(locale);
   const modelFocus = useRef<string | null>(null);
-  const [state, dispatch] = useReducer(transitionFoundation, initialState);
+  const [state, dispatch] = useReducer(transitionFoundation, initialState, initial => ({
+    ...initial, preferences: {...initial.preferences, settingsOpen: matchMedia('(min-width: 960px)').matches},
+  }));
   const [systemScheme, setSystemScheme] = useState(initialSystemScheme);
   const main = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -54,8 +56,9 @@ export function App({ initialState, initialSystemScheme, navigation, languagePre
   useLayoutEffect(() => {
     if (preferences.settingsOpen && modelFocus.current) {
       const input=document.getElementById(modelFocus.current);
-      const advanced=input?.closest('details.layout-advanced');
-      if(advanced instanceof HTMLDetailsElement)advanced.open=true;
+      for(let parent=input?.parentElement;parent;parent=parent.parentElement){
+        if(parent instanceof HTMLDetailsElement)parent.open=true;
+      }
       input?.scrollIntoView({block:'nearest'});input?.focus(); modelFocus.current = null;
     }
   });

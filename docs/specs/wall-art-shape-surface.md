@@ -442,7 +442,7 @@ construction, endpoint equivalence or curvature values.
 
 | Decision | User answer and scope |
 | --- | --- |
-| SHAPE-UI-D1 — Hierarchy | **Use this order:** Surface → Shape → Layout and identification → Files/export → Display. Preserve Gridline, its full-width preview and one outer bottom drawer. Common controls stay visible; advanced Shape/Surface controls use native disclosures. No new workflow screen or side inspector. |
+| SHAPE-UI-D1 — Hierarchy | Surface → Shape → Layout and identification → Files/export → Display. Common controls stay visible; advanced Shape/Surface controls use native disclosures. [WS-1 and WS-2](wall-art-workspace.md) supersede earlier drawer and starter decisions. |
 | SHAPE-UI-D2 — UI values and increments | **Use UI package:** rotation 0–360° with 1° increments; phase 0–1 cycle with 0.01 increments; minimum relief/amplitude 1 mm increments; top size/blend 1 percentage-point increments; density 0.1; seeds/arms integer increments. Typed finite in-range decimals remain allowed except integer fields. This approves UI ranges/increments, not endpoint/formula equivalence or native construction. |
 | Curvature disposition, included in UI-D2 | Keep range 1–4, increment 0.1 and starter 2.2 **provisional until actual CAD review**. The conceptual diagram does not approve an exponent encoding, exact starter silhouette, printability or the seven final family fixtures. |
 

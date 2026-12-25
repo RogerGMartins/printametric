@@ -26,6 +26,12 @@ export const DEFAULT_MOVEMENT = Object.freeze({ points: Object.freeze([]) as rea
 export type ParametersV4 = ParametersV3 & typeof DEFAULT_MOVEMENT;
 export const PARAMETER_NAMES_V4 = [...PARAMETER_NAMES_V3, ...Object.keys(DEFAULT_MOVEMENT)];
 export const DEFAULT_PARAMETERS_V4 = Object.freeze({...DEFAULT_PARAMETERS_V3, ...DEFAULT_MOVEMENT});
+// The editor starter is independent of versioned defaults used by presets and migrations.
+export const STARTER_PARAMETERS = Object.freeze({
+  ...DEFAULT_PARAMETERS_V4, width:250, height:250,
+  family:'dome', minimumRelief:12, depth:43, plinthEnabled:false,
+  concavity:1, topRatio:.1,
+});
 
 function number(p: Record<string, unknown>, key: string, min: number, max: number) {
   const value = p[key];

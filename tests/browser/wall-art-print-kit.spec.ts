@@ -12,7 +12,7 @@ test('WA-KIT AC-4/5/6/7/9: keyboard placement and real plate downloads',async({p
   await page.goto('/'+share(source({...d,parameters:{...d.parameters,width:100,height:100,points:[]}})));
   await expect(page).toHaveURL(/#design$/,{timeout:120000});
   await page.setViewportSize({width:320,height:640});
-  await page.locator('.settings-drawer > summary').click();
+  if(!await page.locator('.settings-drawer[open]').count())await page.locator('.settings-drawer > summary').click();
   await page.locator('.kit summary').press('Enter');
   const k=page.locator('details.kit');
   await expect(k.getByText('Check fit')).toBeDisabled();

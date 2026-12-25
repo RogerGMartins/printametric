@@ -18,8 +18,9 @@ test('WA-SUPPORT AC-3: reject ambiguous printer clearance and preserve the draft
 });
 test('WA-SUPPORT AC-3/7: retain the selected contour and inspection settings across languages',async({page})=>{
   await page.goto('/');
-  await expect(page.getByRole('button',{name:'Vista frontale'})).toBeVisible({timeout:30000});
+  await expect(page.getByRole('button',{name:'Strumenti di visualizzazione'})).toBeVisible({timeout:30000});
   await page.getByRole('button',{name:'Strumenti di visualizzazione'}).press('Enter');
+  await expect(page.getByRole('button',{name:'Vista frontale'})).toBeVisible();
   await page.getByLabel('Vista a reticolo').press('Space');
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Pianta numerata'}).press('Enter');
