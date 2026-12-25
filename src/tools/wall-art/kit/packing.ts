@@ -2,19 +2,26 @@
 import type {Bounds,Vector3} from '../../../shared/geometry/types.ts';
 import {defaultBed,dimension,usableBed,validateBed,type Bed} from '../model/frame-bed.ts';
 import {exactObject} from '../model/validation.ts';
+import {machines,named} from '../integrations/printers.ts';
 
 export const generic={generic180:[180,180],generic256:[256,256],generic340x320:[340,320],generic350x320:[350,320]} as const;
-export type Printer={version:1;profile:'custom'|keyof typeof generic;bed:Bed;partClearance:number};
+export type Printer={version:1;profile:'custom'|keyof typeof generic|keyof typeof machines;bed:Bed;partClearance:number};
 export const defaultPrinter:Printer={version:1,profile:'custom',bed:defaultBed,partClearance:2};
 export function printer(value:unknown):Printer{
   const p=exactObject(value,Object.keys(defaultPrinter)) as Printer;
   const bed=validateBed(p.bed);
   dimension(p.partClearance,.5,20,.5,'part clearance');
-  if(p.version!==1||typeof p.profile!=='string'||(p.profile!=='custom'&&(!Object.hasOwn(generic,p.profile)||
-    generic[p.profile][0]!==bed.bedWidth||generic[p.profile][1]!==bed.bedDepth)))throw Error('Check printer profile and dimensions.');
+  if(p.version!==1||typeof p.profile!=='string')throw Error('Unknown printer profile version.');
+  if(named(p.profile)){
+    const expected=machines[p.profile];
+    if(Object.keys(defaultBed).some(k=>JSON.stringify(bed[k as keyof Bed])!==JSON.stringify(expected[k as keyof Bed])))throw Error('Named printer limits changed. Choose Custom to edit.');
+  }else if(p.profile!=='custom'&&(!Object.hasOwn(generic,p.profile)||
+    generic[p.profile][0]!==bed.bedWidth||generic[p.profile][1]!==bed.bedDepth))throw Error('Check printer profile and dimensions.');
   return {...p,bed};
 }
 export function preset(p:Printer,profile:Printer['profile']){
+  if(named(profile))return printer({...p,profile,bed:machines[profile]});
+  if(named(p.profile)&&profile!=='custom')p={...p,bed:defaultBed};
   const [bedWidth,bedDepth]=profile==='custom'?[p.bed.bedWidth,p.bed.bedDepth]:generic[profile];
   return printer({...p,profile,bed:{...p.bed,bedWidth,bedDepth}});
 }

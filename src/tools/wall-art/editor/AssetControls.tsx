@@ -1,3 +1,5 @@
+import {text} from './messages.ts';
+import {DecimalField} from './DecimalField.tsx';
 /** Preview normalized data only. Submit both references and their settings together. */
 import {useEffect,useRef,useState} from 'react';
 import {assetId,imageSampler} from '../assets/image.ts';
@@ -43,32 +45,33 @@ export function AssetControls({design,editor}:{design:AssetDesign;editor:WallArt
   function change(patch:Partial<typeof image>){
     const v={...image,...patch};set({...draft,image:{...v,crop:cropRect(v.cropX,v.cropY,v.cropScale)}});
   }
+  const it=editor.locale==='it';
   const preview={width:'100%',maxHeight:180,aspectRatio:`${width}/${height}`,objectFit:'fill' as const};
   return <div className="asset-controls">
-    <p role="status">{busy?'Reading and checking file…':draft!==design?'Preview only. Accept to regenerate.':photo||shape?'Assets accepted.':'Choose a local file. Nothing is uploaded.'}</p>
+    <p role="status">{it?(busy?'Verifica del file…':draft!==design?'Solo anteprima. Accetta per rigenerare.':photo||shape?'File accettati.':'Scegli un file locale. Nessun file viene inviato.'):busy?'Reading and checking file…':draft!==design?'Preview only. Accept to regenerate.':photo||shape?'Assets accepted.':'Choose a local file. Nothing is uploaded.'}</p>
     <fieldset disabled={busy||!editor.ready}>
       {(['outline','image'] as const).map(kind=><label key={kind}>{kind==='image'?'PNG or JPEG · 8 MiB':'SVG outline · 2 MiB'}
         <input type="file" accept={kind==='image'?'image/jpeg,image/png':'.svg'} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void read(kind,file);}}/></label>)}
       {shape?.kind==='outline'&&<>
-        <svg role="img" aria-label="Outline preview" viewBox="0 0 1 1" preserveAspectRatio="none" style={{...preview,aspectRatio:outlineFit==='contain'?shape.aspect:width/height}}>
+        <svg role="img" aria-label={text(editor.locale,"Outline preview")} viewBox="0 0 1 1" preserveAspectRatio="none" style={{...preview,aspectRatio:outlineFit==='contain'?shape.aspect:width/height}}>
           <path fill="currentColor" fillRule="evenodd" d={shape.rings.map(r=>'M'+r.points.map(([x,y])=>`${x} ${1-y}`).join('L')+'Z').join('')}/>
         </svg>
-        <label>Outline fit<select value={outlineFit} onChange={e=>{const fit=e.target.value as typeof outlineFit;
-          try{replace('outline',outline(shape.shapes,width,height,fit),fit);}catch(e){fail(String(e));}}}><option value="contain">Contain</option><option value="stretch">Stretch</option></select></label>
-        <button type="button" onClick={()=>replace('outline')}>Remove SVG and use panel outline</button>
+        <label>{text(editor.locale,"Outline fit")}<select value={outlineFit} onChange={e=>{const fit=e.target.value as typeof outlineFit;
+          try{replace('outline',outline(shape.shapes,width,height,fit),fit);}catch(e){fail(String(e));}}}><option value="contain">{text(editor.locale,"Contain")}</option><option value="stretch">{text(editor.locale,"Stretch")}</option></select></label>
+        <button type="button" onClick={()=>replace('outline')}>{text(editor.locale,"Remove SVG and use panel outline")}</button>
       </>}
       {photo&&<>
-        <canvas ref={canvas} width={160} height={160} style={preview} role="img" aria-label="Image crop preview"/>
-        <p>Actual crop: {Object.values(image.crop).map(n=>(100*n).toFixed(1)+'%').join(' · ')} (left, top, width, height)</p>
-        <label>Image fit<select value={image.fit} onChange={e=>change({fit:e.target.value as typeof image.fit})}>{['contain','cover','stretch'].map(s=><option key={s}>{s}</option>)}</select></label>
-        {(['cropX','cropY','cropScale'] as const).map(k=><label key={k}>Crop {k.slice(4)}<input type="number" min={k==='cropScale'?1:0} max={k==='cropScale'?8:1} step={k==='cropScale'?.05:.01} value={Number.isFinite(image[k])?image[k]:''} onChange={e=>change({[k]:e.target.valueAsNumber})}/></label>)}
-        <label>Image rotation<select value={image.imageRotation} onChange={e=>change({imageRotation:Number(e.target.value) as typeof image.imageRotation})}>{[0,90,180,270].map(n=><option key={n} value={n}>{n}°</option>)}</select></label>
-        {(['flipX','flipY','invertRelief','relief','colour'] as const).map((k,i)=><label key={k}><input type="checkbox" checked={image[k]} onChange={()=>change({[k]:!image[k]})}/>{['Flip horizontally','Flip vertically','Invert relief','Image relief','Image colours'][i]}</label>)}
-        <button type="button" onClick={()=>replace('image')}>Remove image and use surface and palette</button>
+        <canvas ref={canvas} width={160} height={160} style={preview} role="img" aria-label={text(editor.locale,"Image crop preview")}/>
+        <p>{text(editor.locale,"Actual crop:")} {Object.values(image.crop).map(n=>(100*n).toFixed(1)+'%').join(' · ')} {editor.locale==='it'?'(sinistra, alto, larghezza, altezza)':'(left, top, width, height)'}</p>
+        <label>{text(editor.locale,"Image fit")}<select value={image.fit} onChange={e=>change({fit:e.target.value as typeof image.fit})}>{['contain','cover','stretch'].map((s,i)=><option key={s} value={s}>{it?['Adatta','Riempi','Estendi'][i]:s}</option>)}</select></label>
+        {(['cropX','cropY','cropScale'] as const).map(k=><label key={k}>{text(editor.locale,"Crop")} {it&&k==='cropScale'?'scala':k.slice(4)}<DecimalField locale={editor.locale} min={k==='cropScale'?1:0} max={k==='cropScale'?8:1} step={k==='cropScale'?.05:.01} value={image[k]} change={n=>change({[k]:n})}/></label>)}
+        <label>{text(editor.locale,"Image rotation")}<select value={image.imageRotation} onChange={e=>change({imageRotation:Number(e.target.value) as typeof image.imageRotation})}>{[0,90,180,270].map(n=><option key={n} value={n}>{n}°</option>)}</select></label>
+        {(['flipX','flipY','invertRelief','relief','colour'] as const).map((k,i)=><label key={k}><input type="checkbox" checked={image[k]} onChange={()=>change({[k]:!image[k]})}/>{(it?['Rifletti in orizzontale','Rifletti in verticale','Inverti rilievo','Rilievo da immagine','Colori da immagine']:['Flip horizontally','Flip vertically','Invert relief','Image relief','Image colours'])[i]}</label>)}
+        <button type="button" onClick={()=>replace('image')}>{text(editor.locale,"Remove image and use surface and palette")}</button>
       </>}
-      <button type="button" disabled={draft===design} onClick={()=>{try{editor.applyFrame({...draft,palette:design.palette});}catch(e){fail(String(e));}}}>Accept assets</button>
+      <button type="button" disabled={draft===design} onClick={()=>{try{editor.applyFrame({...draft,palette:design.palette});}catch(e){fail(String(e));}}}>{text(editor.locale,"Accept assets")}</button>
     </fieldset>
-    {error&&<p role="alert">{error}</p>}
-    <button type="button" onClick={()=>{job.current?.abort();set(design);fail('');}}>Cancel import</button>
+    {error&&<p role="alert">{it?'Verifica il file e le impostazioni. Dettagli in inglese: ':null}<span lang="en">{error}</span></p>}
+    <button type="button" onClick={()=>{job.current?.abort();set(design);fail('');}}>{text(editor.locale,"Cancel import")}</button>
   </div>;
 }

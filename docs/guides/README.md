@@ -3,6 +3,7 @@
 Search by feature or topic. Read only the relevant section.
 
 - [Runtime and setup](development.md)
+- [Help, languages and diagnostic review](support.md)
 - [Evaluate a frame](frame.md)
 - [Prepare a print kit](print-kit.md)
 - [Use a local outline or image](local-assets.md)

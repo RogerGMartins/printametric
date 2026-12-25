@@ -99,6 +99,10 @@ experience; correctness checks remain part of this implementation.
 [Phase 07 frame](specs/wall-art-frame.md) adds a backing, tile map and coupon for [digital evaluation](qa/wall-art-frame.md). [Phase 08](qa/wall-art-print-kit.md) prepares decorative plates and assembly documents. Physical frame qualification remains separate.
 [Phase 09](qa/wall-art-assets.md) adds local SVG outlines and PNG/JPEG fields through an explicit design upgrade.
 
+[Phase 10](qa/wall-art-integrations.md) adds PLA selections, printer limits and local A1 OrcaSlicer project downloads. Direct desktop transfer remains blocked.
+
+[Phase 11](qa/wall-art-support.md) adds local help, language selection and reviewed diagnostics. Italian coverage and release review remain open.
+
 Core provides numeric controls, camera inspection, worker recovery and explicit
 local save/load/export. This is partial editor delivery; catalogue, automatic
 storage, exploded/component views and print preparation remain later work.
@@ -142,7 +146,7 @@ their fit and assembly.
 
 ## 6. Verification and self-hosted launch
 
-Planned spec: `docs/specs/mvp-launch.md`
+[Launch requirements](specs/mvp-launch.md) · [Release plan](plans/mvp-launch.md)
 
 - [ ] Verify the website-to-download workflow and all required acceptance IDs.
 - [ ] Check representative browser/mobile performance and resource budgets.

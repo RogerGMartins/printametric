@@ -21,6 +21,22 @@ The [frame](specs/wall-art-frame.md) uses schema 6/generator 5. The worker reuse
 ## Print preparation
 
 `editor/PrintKit.tsx` owns session options and confirmation. `kit/packing-worker.ts` arranges full part envelopes by slot. `kit/assembly.ts` joins accepted IDs to plate placements and assembly contours. The views and PDF writer use those rows. `kit/plate.ts` replaces assembly placement for each export. Mesh positions rotate locally; the native STEP worker rotates the restored solid instead. `kit/prepare.ts` exports plates in sequence and transfers bytes to the archive worker. `kit/archive.ts` checks the reopened archive against the manifest and payload hashes. See [qualification](qa/wall-art-print-kit.md).
+## Material and printer identity
+
+`app/language.ts` resolves a browser or explicit preference. The shell passes
+the locale to editors and the kit writer. The document cache depends on locale;
+geometry and printer fit do not. `SupportDialog` receives a compact diagnostic
+summary. It never needs a project file or storage dump.
+
+Schema 8 retains generator 6. `integrations/materials.ts` checks saved bindings
+against palette records. The CAD key excludes bindings. The print kit key includes
+the complete project, layout revision, printer, options, frame choice, portable
+format version and locale. `integrations/printers.ts` supplies the fixed bed
+limits checked again by `kit/packing.ts` before placement.
+`integrations/orca-worker.ts` writes the reviewed A1 project from accepted
+meshes and plate placements. The review key adds the adapter version, explicit
+mapping and exclusion acknowledgment. The output stays in the browser until saved.
+
 ## Local assets
 
 `assets/normalize-worker.ts` reads local files. The SVG parser retains transformed curves and derives normalized rings. PNG scanlines and decoded JPEG pixels feed the same grid accumulator. Only normalized payloads enter schema 7/generator 6. `assets/settings.ts` validates references, derived data and crop on load. Trusted panel edits regenerate outline rings. The layout coordinator passes outlines to partition and frame jobs and image grids to part jobs. `geometry/image-moments.ts` integrates samples for height and palette assignment. See [asset checks](qa/wall-art-assets.md).

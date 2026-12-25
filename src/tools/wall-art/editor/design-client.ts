@@ -55,11 +55,11 @@ export class DesignClient {
   constructor(host:DesignClientHost,changed:(snapshot:DesignSnapshot)=>void){this.host=host;this.changed=changed;}
   private publish(patch:Partial<DesignSnapshot>){if(this.disposed)return;this.snapshot={...this.snapshot,...patch};this.changed(this.snapshot);}
   start(){this.submit({modelSchemaVersion:5,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4},palette:defaultPalette()});}
-  recolour(value:unknown,imageColour?:boolean){
+  recolour(value:unknown,metadata?:DesignDefinition){
     const accepted=this.snapshot.accepted;
     if(!accepted||!('palette' in accepted.definition)||this.snapshot.upgrade)return;
-    const palette=validatePalette(value),definition={...accepted.definition,palette};
-    if(definition.generatorVersion===6&&imageColour!==undefined)definition.image={...definition.image,colour:imageColour};
+    const palette=validatePalette(value),definition=metadata??{...accepted.definition,palette};
+    if(metadata&&definitionDigest(metadata)!==accepted.result.digest)throw Error('Colour changes must preserve geometry.');
     const result=assign(definition,accepted.result);
     for(const job of [this.pending,this.queued])if(job&&'palette' in job.definition&&!job.originalBytes&&!job.upgrade)job.definition={...job.definition,palette};
     this.publish({accepted:{...accepted,definition,result,originalBytes:null,layout:accepted.layout&&{...accepted.layout,result}}});

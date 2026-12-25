@@ -22,9 +22,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'production', testMatch: ['**/foundation.spec.ts', '**/wall-art-core.spec.ts', '**/wall-art-layouts.spec.ts', '**/wall-art-shape-surface.spec.ts','**/wall-art-projects.spec.ts','**/wall-art-frame.spec.ts','**/wall-art-print-kit.spec.ts','**/wall-art-assets.spec.ts'], use: { baseURL: productionURL } },
-    { name: 'development', testMatch: ['**/development.spec.ts', '**/wall-art-core.spec.ts', '**/wall-art-layouts.spec.ts', '**/wall-art-shape-surface.spec.ts','**/wall-art-projects.spec.ts','**/wall-art-frame.spec.ts','**/wall-art-print-kit.spec.ts','**/wall-art-assets.spec.ts', '**/export-storage.spec.ts'], use: { baseURL: developmentURL } },
-  ],
+    { name: 'production', testMatch: ['**/foundation.spec.ts', '**/wall-art-core.spec.ts', '**/wall-art-layouts.spec.ts', '**/wall-art-shape-surface.spec.ts','**/wall-art-projects.spec.ts','**/wall-art-frame.spec.ts','**/wall-art-print-kit.spec.ts','**/wall-art-assets.spec.ts','**/wall-art-integrations.spec.ts'], use: { baseURL: productionURL } },
+    { name: 'development', testMatch: ['**/development.spec.ts', '**/wall-art-core.spec.ts', '**/wall-art-layouts.spec.ts', '**/wall-art-shape-surface.spec.ts','**/wall-art-projects.spec.ts','**/wall-art-frame.spec.ts','**/wall-art-print-kit.spec.ts','**/wall-art-assets.spec.ts','**/wall-art-integrations.spec.ts', '**/export-storage.spec.ts'], use: { baseURL: developmentURL } },
+  ].map(project=>({...project,testMatch:[...project.testMatch,'**/wall-art-support.spec.ts']})),
   webServer: [
     {
       command: 'npm run preview -- --host 127.0.0.1 --port 4273 --strictPort',

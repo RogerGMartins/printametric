@@ -116,8 +116,8 @@ export function useProjects(doc:Project,ready:boolean,stage:(p:Project,move:'ope
     const trash=[...deleted.slice(-19),row];await commit([{key:row.key,expected:row.token,raw:null}],trash);retain(trash);
     if(row.key===keyOf(doc)){record(copy(doc,''),'open');setOpened(undefined);setUndo(undefined);}
   }
-  async function restore(asCopy=false){
-    const row=deleted.at(-1)!;const rest=deleted.slice(0,-1);
+  async function restore(asCopy=false,row=deleted.at(-1)!){
+    const rest=deleted.filter(item=>item!==row);
     await commit([asCopy?write(copy(readRow(row))):{key:row.key,expected:null,raw:row.raw}],rest);retain(rest);
   }
   async function rename(row:Row,title:string){
@@ -127,7 +127,7 @@ export function useProjects(doc:Project,ready:boolean,stage:(p:Project,move:'ope
     if(active){record({...doc,title});setOpened(result.find(r=>r.key===row.key));setUndo(undefined);}
   }
   return {rows,saved,dirty,label,error,report,busy,recovery,notice,auto,conflict,run,save,visit,commit,flush,activate,remove,rename,restore,
-    deleted:deleted.length,undoSave:saved&&undo?undoSave:null,dismiss:()=>{setUndo(undefined);tell('');},
+    deletions:deleted,undoSave:saved&&undo?undoSave:null,dismiss:()=>tell(''),
     preference:(value:boolean)=>{toggle(value);try{localStorage.setItem(preference,value?'on':'off');}catch{tell('Preference applies to this session only.');}},
     cancel:()=>{warn(false);report('');}};
 }

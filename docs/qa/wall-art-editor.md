@@ -17,4 +17,6 @@ See [reproduction](../guides/editor-testing.md). Measurements describe these inp
 
 - AC-6: `node scripts/check-editor-browser.mjs --inspection` compared SHA-256 before and after enabling wireframe and entering/exiting Room. Identical STL bytes, 3MF model XML and STEP DATA section. Peak sampled 1,342,771,200 bytes.
 
-Open: independent material retention, complete keyboard and contrast review, assistive technology, physical touch and owner visual review. No physical print. Project reload belongs to phase 06.
+AC-3 follow-up (2026-12-25): independently read `artifacts/editor/pinned.3mf` with Python ZipFile and ElementTree. Resolved all 100 build items to distinct objects and part numbers. Each `pid` and `pindex` selected `1: Colour 1`, Lagoon `#163D48`. No triangle overrode the assignment. This verifies the exported file, not slicer retention.
+
+Open: complete keyboard and contrast review, assistive technology, physical touch and owner visual review. No physical print. Project reload belongs to phase 06.

@@ -5,7 +5,7 @@ import {assumptions,type Rows} from './assembly.ts';
 import type {Printer} from './packing.ts';
 import {documentPDF,type Paper} from './document.ts';
 
-export type Options={models:boolean;documents:boolean;editable:boolean;frame:boolean;format:ExportFormat;paper:Paper};
+export type Options={locale?:'en'|'it';models:boolean;documents:boolean;editable:boolean;frame:boolean;format:ExportFormat;paper:Paper};
 export type Job={options:Options;rows:Rows;printer:Printer;source:string;generator:number;revision:number;
   density:number;warnings:string[];excluded:unknown[];hasFrame:boolean;output:'zip'|'map'|'sheet'};
 export const limit=256*1024**2;
@@ -25,7 +25,7 @@ export function validateSelection(o:Options){
 }
 export async function packageKit(job:Job,models:Uint8Array[],packaging=()=>{}){
   const {source,rows,options:o,output,...metadata}=job;
-  if(output!=='zip')return documentPDF(rows,o.paper,output,job.density,job.warnings);
+  if(output!=='zip')return documentPDF(rows,o.paper,output,job.density,job.warnings,o.locale);
   validateSelection(o);
   const entries:Record<string,Uint8Array>={};
   const groups=new Map(rows.map(r=>[r.plate,r.group]));
@@ -38,7 +38,7 @@ export async function packageKit(job:Job,models:Uint8Array[],packaging=()=>{}){
     entries[path]=bytes;return path;
   });
   if(o.editable)entries['project.json']=encode(source);
-  if(o.documents)entries['documents/assembly.pdf']=await documentPDF(rows,o.paper,'both',job.density,job.warnings);
+  if(o.documents)entries['documents/assembly.pdf']=await documentPDF(rows,o.paper,'both',job.density,job.warnings,o.locale);
   packaging();
   checkWorkingSet(Object.values(entries).reduce((n,b)=>n+b.length,0));
   const files=[];
@@ -48,7 +48,7 @@ export async function packageKit(job:Job,models:Uint8Array[],packaging=()=>{}){
     if(expanded>limit*2)throw Error('Expanded kit exceeds 512 MiB.');
     files.push({path,bytes:bytes.length,sha256:await digest(bytes)});
   }
-  const manifest={version:1,units:'mm',locale:'en',packer:1,...metadata,options:o,assumptions,
+  const manifest={version:1,units:'mm',packer:1,...metadata,locale:o.locale??'en',options:o,assumptions,
     frameQualification:job.hasFrame?'evaluation only; omitted':'none',snapshot:await digest(encode(JSON.stringify(job))),
     parts:rows.map(({paths:_,...r})=>({...r,file:paths[r.plate-1]})),files};
   entries['manifest.json']=encode(JSON.stringify(manifest));

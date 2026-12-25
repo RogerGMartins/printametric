@@ -1,3 +1,4 @@
+import {text} from './messages.ts';
 /** Renderer-only camera and lighting; printable meshes are never regenerated here. */
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
@@ -5,11 +6,11 @@ import { OrthographicCamera, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { ModelResult } from '../../../shared/geometry/types.ts';
 
-const fallback = <div className="empty-preview"><h2>3D preview unavailable</h2><p>Model settings, validation, and exports remain available when CAD is ready.</p></div>;
-class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+function fallback(locale:'en'|'it'){return locale==='it'?<div className="empty-preview"><h2>Anteprima 3D non disponibile</h2><p>Quando il motore CAD è pronto puoi modificare le impostazioni, verificare il modello ed esportarlo.</p></div>:<div className="empty-preview"><h2>3D preview unavailable</h2><p>Model settings, validation, and exports remain available when CAD is ready.</p></div>;}
+class PreviewBoundary extends Component<{ locale: 'en'|'it'; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? fallback : this.props.children; }
+  render() { return this.state.failed ? fallback(this.props.locale) : this.props.children; }
 }
 const cameraActions = ['Fit view','Front view','Isometric view','Rotate left','Rotate right','Zoom in','Zoom out','Side view','Pitch up','Pitch down','Pan left','Pan right','Pan up','Pan down'] as const;
 type CameraAction=typeof cameraActions[number];
@@ -74,7 +75,7 @@ function Parts({result,wire=false,offset=0}:{result:ModelResult;wire?:boolean;of
     </group>)}
   </>;
 }
-function Room({result}:{result:ModelResult}){
+function Room({result,locale}:{result:ModelResult;locale:'en'|'it'}){
   const dialog=useRef<HTMLDialogElement>(null);
   const [height,setHeight]=useState(1500),[open,setOpen]=useState(false);
   const {min,max}=result.bounds,w=max[0]-min[0],h=max[1]-min[1];
@@ -90,13 +91,13 @@ function Room({result}:{result:ModelResult}){
   },[]);
   function enter(){history.pushState({...history.state,room:true},'','#design?mode=room');dialog.current?.showModal();setOpen(true);}
   function exit(){if(dialog.current?.open){dialog.current.close();setOpen(false);if(history.state?.room)history.back();else history.replaceState(history.state,'','#design');}}
-  return <><button onClick={enter}>Room view</button>
-    <dialog className="support-dialog room-view" ref={dialog} aria-label="Room view" onCancel={e=>{e.preventDefault();exit();}}>
-      <div className="support-dialog-header"><h2>Room view</h2><button onClick={exit}>Exit</button><button onClick={()=>{exit();const drawer=document.querySelector<HTMLDetailsElement>('.settings-drawer');if(drawer){drawer.open=true;drawer.querySelector('summary')?.focus();}}}>Edit panel</button></div>
-      <p>Preview only · Wall 3000 × 2400 mm · Art {w.toFixed(1)} × {h.toFixed(1)} mm</p>
-      <label className="parameter-field">Centre above floor (mm)<input type="number" min={0} max={2400} step={10} defaultValue={1500} onChange={e=>setHeight(e.target.valueAsNumber)}/></label>
-      {!fits?<p role="alert">The art must fit on the wall. Set a height in 10 mm steps.</p>:open&&<div className="room-wall">
-        <Canvas orthographic frameloop="demand" camera={{position:[0,0,3000],far:5000}} fallback={fallback}>
+  return <><button onClick={enter}>{text(locale,"Room view")}</button>
+    <dialog className="support-dialog room-view" ref={dialog} aria-label={text(locale,"Room view")} onCancel={e=>{e.preventDefault();exit();}}>
+      <div className="support-dialog-header"><h2>{text(locale,"Room view")}</h2><button onClick={exit}>{text(locale,"Exit")}</button><button onClick={exit}>{text(locale,"Edit panel")}</button></div>
+      <p>{text(locale,"Preview only · Wall 3000 × 2400 mm · Art")} {w.toFixed(1)} × {h.toFixed(1)} mm</p>
+      <label className="parameter-field">{text(locale,"Centre above floor (mm)")}<input type="number" min={0} max={2400} step={10} defaultValue={1500} onChange={e=>setHeight(e.target.valueAsNumber)}/></label>
+      {!fits?<p role="alert">{text(locale,"The art must fit on the wall. Set a height in 10 mm steps.")}</p>:open&&<div className="room-wall">
+        <Canvas orthographic frameloop="demand" camera={{position:[0,0,3000],far:5000}} fallback={fallback(locale)}>
           <Wall result={result} height={height}/>
         </Canvas>
       </div>}
@@ -111,33 +112,33 @@ function Wall({result,height}:{result:ModelResult;height:number}){
     <group position={[-(min[0]+max[0])/2,height-1200-(min[1]+max[1])/2,-min[2]]}><Parts result={result}/></group>
   </>;
 }
-export function WallArtPreview({ result }: { result: ModelResult | null }) {
+export function WallArtPreview({ result,locale }: { result: ModelResult | null;locale:'en'|'it' }) {
   const [action, setAction] = useState({ name: 'Fit view' as CameraAction, sequence: 0 });
   const [contextLost, setContextLost] = useState(false);
   const [wire,setWire]=useState(false),[presentation,setPresentation]=useState(false),[light,setLight]=useState(120);
   const [exploded,setExploded]=useState(false),[distance,setDistance]=useState(20);
   const run=(name:CameraAction)=>setAction(previous=>({name,sequence:previous.sequence+1}));
-  if (!result) return <div className="empty-preview"><h2>Preparing your wall art</h2><p>Loading the CAD engine and checking each part.</p></div>;
+  if (!result) return <div className="empty-preview"><h2>{text(locale,"Preparing your wall art")}</h2><p>{text(locale,"Loading the CAD engine and checking each part.")}</p></div>;
   return <div className="model-preview">
-    <div className="model-canvas" role="img" aria-label={`Wall art assembly, ${result.parts.length} separate parts. Millimeters.`}>
+    <div className="model-canvas" role="img" aria-label={locale==='it'?`Pannello assemblato, ${result.parts.length} parti separate. Millimetri.`:`Wall art assembly, ${result.parts.length} separate parts. Millimeters.`}>
       {/* Keep the last on-demand frame when Chromium composites the overlapping drawer. */}
-      {contextLost ? <>{fallback}<button onClick={()=>setContextLost(false)}>Restore preview</button></> : <PreviewBoundary><Canvas orthographic frameloop="demand" dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }} fallback={fallback}
+      {contextLost ? <>{fallback(locale)}<button onClick={()=>setContextLost(false)}>{text(locale,"Restore preview")}</button></> : <PreviewBoundary locale={locale}><Canvas orthographic frameloop="demand" dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }} fallback={fallback(locale)}
         onCreated={({ gl }) => { gl.domElement.addEventListener('webglcontextlost', () => setContextLost(true), { once: true }); }}>
         <Scene result={result} action={action} wire={wire} light={presentation?light:null} offset={exploded?distance:0}/>
       </Canvas></PreviewBoundary>}
     </div>
-    <div className="camera-actions" aria-label="Preview camera">{cameraActions.slice(0,7).map(name => <button type="button" key={name} onClick={() => run(name)}>{name}</button>)}
-      <button popoverTarget="display-options">View tools</button>
-      <Room result={result}/>
+    <div className="camera-actions" aria-label={text(locale,"Preview camera")}>{cameraActions.slice(0,7).map(name => <button type="button" key={name} onClick={() => run(name)}>{text(locale,name)}</button>)}
+      <button popoverTarget="display-options">{text(locale,"View tools")}</button>
+      <Room locale={locale} result={result}/>
     </div>
     <div className="support-dialog" popover="auto" id="display-options">
-      <div className="support-dialog-header"><h2>Preview only</h2><button popoverTarget="display-options">Close tools</button></div>
-      <div className="model-actions">{cameraActions.slice(7).map(name=><button key={name} onClick={()=>run(name)}>{name}</button>)}</div>
-      <p><label><input type="checkbox" checked={wire} onChange={()=>setWire(!wire)}/> Wireframe</label></p>
-      <p><label><input type="checkbox" checked={presentation} onChange={()=>setPresentation(!presentation)}/> Presentation light</label></p>
-      {presentation&&<label className="parameter-field">Light azimuth ({light}°)<input type="range" min={0} max={360} step={5} value={light} onChange={e=>setLight(e.target.valueAsNumber)}/></label>}
-      <p><label><input type="checkbox" checked={exploded} onChange={()=>setExploded(!exploded)}/> Exploded view</label></p>
-      {exploded&&<label className="parameter-field">Separate alternate parts ({distance} mm)<input type="range" min={0} max={100} step={5} value={distance} onChange={e=>setDistance(e.target.valueAsNumber)}/></label>}
+      <div className="support-dialog-header"><h2>{text(locale,"Preview only")}</h2><button popoverTarget="display-options">{text(locale,"Close tools")}</button></div>
+      <div className="model-actions">{cameraActions.slice(7).map(name=><button key={name} onClick={()=>run(name)}>{text(locale,name)}</button>)}</div>
+      <p><label><input type="checkbox" checked={wire} onChange={()=>setWire(!wire)}/> {text(locale,"Wireframe")} </label></p>
+      <p><label><input type="checkbox" checked={presentation} onChange={()=>setPresentation(!presentation)}/> {text(locale,"Presentation light")} </label></p>
+      {presentation&&<label className="parameter-field">{text(locale,"Light azimuth (")}{light}°)<input type="range" min={0} max={360} step={5} value={light} onChange={e=>setLight(e.target.valueAsNumber)}/></label>}
+      <p><label><input type="checkbox" checked={exploded} onChange={()=>setExploded(!exploded)}/> {text(locale,"Exploded view")} </label></p>
+      {exploded&&<label className="parameter-field">{text(locale,"Separate alternate parts (")}{distance} mm)<input type="range" min={0} max={100} step={5} value={distance} onChange={e=>setDistance(e.target.valueAsNumber)}/></label>}
     </div>
   </div>;
 }

@@ -1,5 +1,7 @@
 # specs
 
+- [MVP verification and launch](mvp-launch.md)
+
 Search by feature or topic. Read only the relevant section.
 
 - [wall-art-assets](wall-art-assets.md)

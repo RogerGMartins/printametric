@@ -2,6 +2,8 @@
 
 A self-hostable website with browser-based parametric 3D model tools.
 
+See [Help, language settings and local diagnostics](docs/guides/support.md).
+
 Wall art includes [colour bands, presets and room preview](docs/specs/wall-art-editor.md). See [verification limits](docs/qa/wall-art-editor.md).
 Use [Projects](docs/guides/projects.md) to save in this browser, recover drafts, download backups and share designs.
 Use [Frame](docs/guides/frame.md) to evaluate a pocketed backing and export a fit coupon.
@@ -53,6 +55,8 @@ millimeters. For Swirl and Magnet, drag the inner ring for radius and the outer
 ring for fade. Escape cancels a drag. **Undo movement** restores the prior edit.
 The lean limit measures the tip direction from vertical. It reduces lateral travel
 without reducing height. Check overhangs and supports in your slicer.
+
+See [material choices and printer limits](docs/guides/print-kit.md#materials-and-named-printers) for local print preparation.
 
 Existing generator-1 through generator-3 JSON retain their original geometry and
 bytes. Upgrade directly to generator 4: preview, then confirm or cancel. Generator 3

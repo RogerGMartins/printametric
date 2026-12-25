@@ -25,7 +25,7 @@ test('bootstrap preserves recovery notices, reads theme once, and does not write
   assert.equal(result.initialSystemScheme, 'dark');
   assert.deepEqual(calls, [
     ['replace', { retained: true }, '', '#design'],
-    ['read', THEME_STORAGE_KEY], ['media', '(prefers-color-scheme: dark)'],
+    ['read', THEME_STORAGE_KEY], ['read', 'printametric.language'], ['media', '(prefers-color-scheme: dark)'],
   ]);
 });
 
@@ -57,6 +57,7 @@ test('bootstrap remains usable when browser preference APIs throw', () => {
   });
   assert.equal(result.initialState.preferences.themePreference, 'system');
   assert.equal(result.initialState.storageNotice, 'read-failed');
+  assert.deepEqual(result.languagePreference,{choice:'auto',failed:true});
   assert.equal(result.initialSystemScheme, 'light');
   assert.equal(result.initialState.preferences.view, 'design');
 });

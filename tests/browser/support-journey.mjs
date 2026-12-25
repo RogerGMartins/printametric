@@ -22,7 +22,7 @@ export async function verifySupportDialogs(page, baseURL, expectedLicense, theme
     assert.equal(await dialog.evaluate(element => element.matches(':modal')), true);
     assert.equal(await page.locator('dialog').count(), 1);
     const close = dialog.getByRole('button', { name: `Close ${title}` });
-    const last = title === 'About' ? dialog.locator('summary') : close;
+    const last = dialog.locator('summary').last();
 
     // Backward wrap from initial heading; both ends of the tab sequence stay inside.
     await page.keyboard.press('Shift+Tab');
@@ -44,7 +44,8 @@ export async function verifySupportDialogs(page, baseURL, expectedLicense, theme
       }
       assert.match(await dialog.textContent(), /Confirm your printer limits and check fit/);
       assert.match(await dialog.textContent(), /Export STEP, STL, or 3MF prepares only the selected format/);
-      assert.match(await dialog.textContent(), /Only the theme preference is remembered/);
+      assert.match(await dialog.textContent(), /Theme storage is independent of projects/);
+      assert.equal(await dialog.locator('summary').count(),18);
       assert.match(await dialog.textContent(), /They are not required steps/);
     } else {
       assert.equal(await dialog.getByRole('link', { name: 'Third-party licenses and CAD sources (new tab)' }).getAttribute('href'), '/licenses/THIRD_PARTY_NOTICES.md');
@@ -52,7 +53,7 @@ export async function verifySupportDialogs(page, baseURL, expectedLicense, theme
         'Printametric is a personal-use source-available project, not open source.');
       await last.focus();
       await page.keyboard.press('Enter');
-      assert.equal(await dialog.locator('details').evaluate(element => element.open), true);
+      assert.equal(await dialog.locator('details').last().evaluate(element => element.open), true);
       assert.equal(await dialog.locator('pre').textContent(), expectedLicense);
       await page.keyboard.press('Control+End');
       await page.waitForFunction(() => {
@@ -72,7 +73,7 @@ export async function verifySupportDialogs(page, baseURL, expectedLicense, theme
     assert.equal(await opener.evaluate(element => element === document.activeElement), true);
     await page.keyboard.press('Space');
     await dialog.waitFor();
-    if (title === 'About') assert.equal(await dialog.locator('details').evaluate(element => element.open), false);
+    assert.equal(await dialog.locator('details[open]').count(),0);
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
     assert.equal(await opener.evaluate(element => element === document.activeElement), true);

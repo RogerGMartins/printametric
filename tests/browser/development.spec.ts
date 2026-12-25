@@ -23,7 +23,7 @@ test('StrictMode balances subscriptions and performs no duplicate history or wri
   await page.goto('/tests/fixtures/workspace-errors.html');
   await expect(page.getByRole('heading', { name: 'Design', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.foundationProbe.mediaListeners)).toBe(1);
-  await expect.poll(() => page.evaluate(() => window.foundationProbe.reads)).toEqual([themeKey,'wall-art-autosave','wall-art-active']);
+  await expect.poll(() => page.evaluate(() => window.foundationProbe.reads)).toEqual([themeKey,'printametric.language','wall-art-autosave','wall-art-active']);
   const initial = await page.evaluate(() => window.foundationProbe);
   expect(initial.writes).toEqual([]);
   // Shell navigation and the project share route each subscribe once.

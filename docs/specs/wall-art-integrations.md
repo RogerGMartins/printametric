@@ -1,6 +1,6 @@
 # Wall art 10 — material, printer and slicer integrations
 
-Status: **DRAFT for user review; later sequenced contracts.**
+Status: **Approved 2026-12-24.** [Plan and decisions](../plans/wall-art-integrations.md) · [Tasks](../tasks/wall-art-integrations.md)
 Depends on [09](wall-art-assets.md). Authority: [suite](wall-art.md).
 Acceptance prefix: `WA-INTEGRATE`. Adapter/profile schema version1 proposed.
 

@@ -2,6 +2,9 @@
 
 ## Goal
 
+Local help and reviewed diagnostics are available without an account.
+[Language selection](guides/support.md) is independent of saved designs.
+
 Printametric will offer a series of browser-based parametric tools that produce
 printable 3D models. First: modular wall art with an interactive preview and a
 downloadable print kit. The owner will self-host the official service and may
@@ -9,6 +12,7 @@ monetize it through ads or paid features. Local personal use remains possible.
 The source is public under a restrictive personal-use license, not open source.
 
 The [portable print kit](guides/print-kit.md) prepares decorative parts locally. Makers confirm printer limits and review the result in a slicer.
+Makers can save approximate PLA colours and select a named printer for placement. They confirm filament assignments for supported A1 project downloads or assign them in the slicer.
 Makers can [import local assets](guides/local-assets.md) for outlines, relief and palette matching. The complete project retains the normalized source for offline edits.
 
 ## MVP delivery order

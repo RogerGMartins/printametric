@@ -19,15 +19,19 @@ import {validateFrame,type Frame} from './frame.ts';
 import {validateBed,type Bed} from './frame-bed.ts';
 export type FrameDesign={modelSchemaVersion:6;generatorVersion:5;parameters:ParametersV4;palette:Palette;frame:Frame;bed:Bed};
 import {assetKeys,validateAssets,type AssetFields} from '../assets/settings.ts';
-export type AssetDesign=Omit<FrameDesign,'modelSchemaVersion'|'generatorVersion'>&AssetFields&{modelSchemaVersion:7;generatorVersion:6};
+import {validateBindings,type Bindings} from '../integrations/materials.ts';
+export type AssetDesign=Omit<FrameDesign,'modelSchemaVersion'|'generatorVersion'>&AssetFields&{generatorVersion:6}&({modelSchemaVersion:7}|{modelSchemaVersion:8;bindings:Bindings});
 export type SavedDefinition = DesignDefinition | ColourDesign | FrameDesign | AssetDesign;
 
 export function validateSavedDefinition(value: unknown): SavedDefinition {
-  if(value && typeof value==='object' && Object.getOwnPropertyDescriptor(value,'modelSchemaVersion')?.value===7){
-    const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette','frame','bed',...assetKeys]);
-    if(d.generatorVersion!==6)throw new DesignError('VERSION','Schema 7 requires generator 6.');
+  const schema=value && typeof value==='object' && Object.getOwnPropertyDescriptor(value,'modelSchemaVersion')?.value;
+  if(schema===7||schema===8){
+    const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette','frame','bed',...assetKeys,...(schema===8?['bindings']:[])]);
+    if(d.generatorVersion!==6)throw new DesignError('VERSION',`Schema ${schema} requires generator 6.`);
     const parameters=validateParametersV4(d.parameters);
-    return {modelSchemaVersion:7,generatorVersion:6,parameters,palette:validatePalette(d.palette),frame:validateFrame(d.frame,parameters),bed:validateBed(d.bed),...validateAssets(d,parameters)};
+    const palette=validatePalette(d.palette);
+    return {generatorVersion:6,parameters,palette,frame:validateFrame(d.frame,parameters),bed:validateBed(d.bed),...validateAssets(d,parameters),
+      ...(schema===8?{modelSchemaVersion:8 as const,bindings:validateBindings(d.bindings,palette)}:{modelSchemaVersion:7 as const})};
   }
   if(value && typeof value==='object' && Object.getOwnPropertyDescriptor(value,'modelSchemaVersion')?.value===6){
     const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette','frame','bed']);

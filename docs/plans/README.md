@@ -1,10 +1,14 @@
 # plans
 
+- [MVP verification and launch](mvp-launch.md)
+
 Search by feature or topic. Read only the relevant section.
 
 - [website-foundation](website-foundation.md)
 - [gridline-application](gridline-application.md)
 - [wall-art-assets](wall-art-assets.md)
+- [wall-art-integrations](wall-art-integrations.md)
+- [wall-art-support](wall-art-support.md)
 - [wall-art-core](wall-art-core.md)
 - [wall-art-editor](wall-art-editor.md)
 - [wall-art-projects](wall-art-projects.md)

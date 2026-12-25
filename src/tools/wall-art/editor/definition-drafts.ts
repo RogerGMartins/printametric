@@ -6,6 +6,14 @@ import { validateDesignDefinition,type DesignDefinition } from '../model/definit
 import { DesignError } from '../model/budget.ts';
 import { DEFAULT_MOVEMENT, resizeMovement, type Influence } from '../model/parameters-v4.ts';
 export type DefinitionDrafts=Record<string,string>;
+export const decimalError='Inserisci un numero senza separatori delle migliaia, ad esempio 12,5.';
+// Keep typed text separate from canonical values used by sliders and CAD.
+export function decimal(text:string,locale:'en'|'it'){
+  const value=text.trim();
+  if(locale==='it'&&(value.includes('.')||/^[+-]?[1-9]\d{0,2},\d{3}$/.test(value)))return '';
+  const digits=locale==='it'?value.replace(',','.'):value;
+  return /^[+-]?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?$/i.test(digits)&&Number.isFinite(Number(digits))?digits:'';
+}
 /** Decimal shifting avoids a multiply/divide rounding change when an untouched
  * imported ratio is displayed as a percentage and submitted again. */
 function shiftDecimal(text:string,places:number):string {
@@ -20,6 +28,9 @@ export function definitionDrafts(definition:DesignDefinition):DefinitionDrafts {
     key==='points'?JSON.stringify(value):definition.generatorVersion>=3&&['topRatio','stepBlend'].includes(key)?shiftDecimal(String(value),2):String(value)]));
 }
 export function parseDefinitionDrafts(drafts:DefinitionDrafts,version:1|2|3|4):DesignDefinition {
+  for(const key of Object.keys(drafts))if(key.startsWith('raw:')&&!drafts[key.slice(4)]){
+    throw new DesignError('PARAMETER',decimalError,key.slice(4));
+  }
   const parameters:Record<string,unknown>={};
   for(const name of version===1?PARAMETER_NAMES:version===2?PARAMETER_NAMES_V2:PARAMETER_NAMES_V3){
     const text=drafts[name]??'';

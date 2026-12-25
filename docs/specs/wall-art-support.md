@@ -1,8 +1,9 @@
 # Wall art 11 — contextual help, languages and service boundaries
 
-Status: **DRAFT for user review. Local help is required; hosted policy needs owner decisions.**
+Status: **Local scope approved 2026-12-24. Hosted policy needs separate owner decisions.**
 Depends on the functional phases it explains. Authority: [suite](wall-art.md).
 Acceptance prefix: `WA-SUPPORT`. No geometry version change.
+[Approved plan](../plans/wall-art-support.md) · [Tasks](../tasks/wall-art-support.md)
 
 ## Problem, flow and scope
 
@@ -61,6 +62,8 @@ genuine200% browser zoom are release criteria. Screen-reader and physical-touch
 checks are separate required evidence, not inferred from automated tests.
 
 ## Localization contract
+
+Priority update (2026-12-25): focus on the English workflow. Keep existing language options; defer further Italian work and review.
 
 | Setting | Type / default | Bounds / semantics |
 | --- | --- | --- |

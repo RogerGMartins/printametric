@@ -15,6 +15,10 @@ function request<T>(worker:Worker,input:unknown,signal:AbortSignal,transfer:Tran
     worker.postMessage(input,transfer);
   }).finally(()=>worker.terminate());
 }
+import type {Project} from '../integrations/orca.ts';
+export function projectFile(project:Project,signal:AbortSignal){
+  return request<{bytes:Uint8Array<ArrayBuffer>}>(new Worker(new URL('../integrations/orca-worker.ts',import.meta.url),{type:'module'}),project,signal);
+}
 export async function arrange(layout:LayoutSnapshot,printer:Printer,signal:AbortSignal){
   const items=envelopes(layout);
   const result=await request<{plates:Plate[]}>(new Worker(new URL('./packing-worker.ts',import.meta.url),{type:'module'}),{items,printer},signal);

@@ -18,7 +18,7 @@ interface WorkspaceProps extends WorkspaceDisplayProps {
 }
 
 export function Workspace({ content, title, headingRef, notices, availability, preview, previewStatus, controls, summaries, ...display }: WorkspaceProps) {
-  const { preferences, errors, onChange } = display;
+  const { it, preferences, errors, onChange } = display;
   const [primarySection, ...secondarySections] = content.unavailableSections;
   const tips = useRef<HTMLInputElement>(null);
   const background = useRef<HTMLFieldSetElement>(null);
@@ -34,10 +34,10 @@ export function Workspace({ content, title, headingRef, notices, availability, p
     onChange('settingsOpen', true);
   }
   return <div className="workspace">
-    <section className={`workspace-preview${preferences.previewBackground === 'grid' ? ' preview-grid' : ''}`} aria-label="Preview">
+    <section className={`workspace-preview${preferences.previewBackground === 'grid' ? ' preview-grid' : ''}`} aria-label={it?'Anteprima':'Preview'}>
       <header className="preview-heading"><h1 ref={headingRef} tabIndex={-1}>{title}</h1><span>{previewStatus ?? 'Preview · No generated model'}</span></header>
       <div className="preview-stage">{preview ?? <div className="empty-preview"><h2>{content.heading}</h2><p>{content.description}</p></div>}</div>
-      {preferences.previewBackground === 'grid' && <p className="grid-caption">Decorative grid — not to scale.</p>}
+      {preferences.previewBackground === 'grid' && <p className="grid-caption">{it?'Griglia decorativa, non in scala.':'Decorative grid — not to scale.'}</p>}
     </section>
     <div className="workspace-notices" role="status">
       {notices}
@@ -55,7 +55,7 @@ export function Workspace({ content, title, headingRef, notices, availability, p
           // Native toggle arrives in a later task. Commit pointer/keyboard
           // activation now so an immediate recovery action sees the closed state.
           event.preventDefault();onChange('settingsOpen',!preferences.settingsOpen);
-        }}>Workspace settings</summary>
+        }}>{it?'Impostazioni area di lavoro':'Workspace settings'}</summary>
       <div className="settings-content">
         {controls}
         <WorkspaceDisplay {...display} tipsRef={tips} backgroundRef={background} availability={availability} />

@@ -97,4 +97,10 @@ test('AC1–4/8/9/11 projects survive reload and reject stale updates',async({pa
   page.once('dialog',d=>d.accept());await dialog.locator('article').filter({hasText:'copy'}).getByText('Delete').click();
   await expect(dialog.locator('article')).toHaveCount(1);await button(page,'Undo delete').click();
   await expect(dialog.locator('article')).toHaveCount(2);
+  page.once('dialog',d=>d.accept());await dialog.locator('article').filter({hasText:'copy'}).getByText('Delete').click();
+  await button(page,'Dismiss deletion notice').press('Enter');
+  await expect(button(page,'Undo delete')).toHaveCount(0);
+  await dialog.getByText('Session deletions',{exact:true}).press('Enter');
+  await button(page,'Restore project').press('Enter');
+  await expect(dialog.locator('article')).toHaveCount(2);
 });

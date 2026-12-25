@@ -8,6 +8,8 @@ Search by feature or topic. Read only the relevant section.
 - [Frame and coupon](wall-art-frame.md)
 - [Portable print kit](wall-art-print-kit.md)
 - [Local outlines and image fields](wall-art-assets.md)
+- [Materials and printer integrations](wall-art-integrations.md)
+- [Local help and languages](wall-art-support.md)
 - [wall-art-layouts](wall-art-layouts.md)
 - [wall-art-shape-surface](wall-art-shape-surface.md)
 - [wall-art-movement](wall-art-movement.md)

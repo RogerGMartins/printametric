@@ -11,4 +11,6 @@
 
 On `4bf9d3b`, [CI](https://github.com/RogerGMartins/printametric/actions/runs/51446225543) passed Ubuntu. Windows finished within the job limit but missed 30-second development browser deadlines (105/108, then 106/108). Run one Playwright worker on Windows CI to isolate CAD startups.
 
+Both Windows and Ubuntu passed on [feature 21569bd](https://github.com/RogerGMartins/printametric/actions/runs/51458925961) and [main ae16d12](https://github.com/RogerGMartins/printametric/actions/runs/51462691171). This closes the CAD evaluation delivery check.
+
 No hardware print, adhesive, carrier, fastener, substrate, load, touch or assistive technology qualification. No frame-inclusive print kit.
