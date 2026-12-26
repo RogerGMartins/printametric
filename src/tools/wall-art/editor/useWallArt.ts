@@ -7,6 +7,8 @@ import {resizeOutline} from '../assets/settings.ts';
 import { assetFileBytes,parseSavedDesign,serializeVersionedDesign } from '../model/design-file.ts';
 import { proposeUpgradeV5,proposeUpgradeV6,proposeUpgradeV7 } from '../model/migrate-v4.ts';
 import { starterPalette } from '../model/colour.ts';
+import {livePreview} from './live-preview.ts';
+import type {Blocks,BlockEdit} from '../model/blocks.ts';
 import {emptyBindings,type Bindings} from '../integrations/materials.ts';
 import {validatePalette} from '../model/colour.ts';
 import type { ColourDesign } from '../model/definition.ts';
@@ -47,11 +49,35 @@ export function useWallArt(locale:'en'|'it'='en'){
   const draftRef=useRef(drafts);draftRef.current=drafts;
   const versionRef=useRef(version);versionRef.current=version;
   const saved=snapshot.accepted?.definition;
+  const [firstPalette,setFirstPalette]=useState(factory.palette);
   const palette=saved&&'palette' in saved?saved.palette:null;
+  const quickPalette=saved?palette:firstPalette;
   const frameDesign=saved&&'frame' in saved?saved:null;
+  const [blockId,pickBlock]=useState('');
+  const [local,setLocal]=useState<Blocks|null>(null);
+  const localRef=useRef<Blocks|null>(null);
+  const stored=saved&&'blocks' in saved?saved.blocks:{};
+  const blocks=local??stored;
+  function updateBlocks(next:Blocks|null){localRef.current=next;setLocal(next);}
+  function editBlock(patch:BlockEdit|null,submit=false){
+    if(!blockId)return;
+    if(saved?.modelSchemaVersion===5&&snapshot.accepted?.originalBytes&&!localRef.current&&
+      !confirm(locale==='it'?'Aggiornare il progetto al formato 9?':'Upgrade this design to format 9 for individual block edits?'))return;
+    const next={...(localRef.current??stored)};
+    if(patch)next[blockId]={...next[blockId],...patch};else delete next[blockId];
+    updateBlocks(next);setInputError(null);if(submit)commit();
+  }
+  useEffect(()=>{
+    if(!blockId)return;
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))pickBlock('');};
+    window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);
+  },[blockId]);
   const [frameView,setFrameView]=useState({mode:'Assembly',colour:'#74787d'});
   function withPalette(d:DesignDefinition):SavedDefinition{
-    if(!saved||!('palette' in saved)||d.generatorVersion!==4)return d;
+    if(d.generatorVersion!==4)return d;
+    if(localRef.current&&(!saved||saved.modelSchemaVersion===5||saved.modelSchemaVersion===9))return {...factory,modelSchemaVersion:9,blocks:localRef.current,parameters:d.parameters,palette:quickPalette??firstPalette};
+    if(!saved)return {...factory,parameters:d.parameters,palette:firstPalette};
+    if(!('palette' in saved))return d;
     const next={...saved,parameters:d.parameters};
     return next.generatorVersion===6?resizeOutline(next):next;
   }
@@ -77,7 +103,7 @@ export function useWallArt(locale:'en'|'it'='en'){
           const t=transaction.current?.bytes===pendingImport.current?transaction.current:null;
           if(t)t.accept();else record(fresh(decode(pendingImport.current)),'open');
           setFallback(null);transaction.current=null;
-          apply(state.accepted.definition);pendingImport.current=null;
+          updateBlocks(null);pickBlock('');apply(state.accepted.definition);pendingImport.current=null;
         }
         else if(state.error){pendingImport.current=null;transaction.current=null;}
         else if(state.accepted&&state.accepted.definition!==last){
@@ -106,8 +132,14 @@ export function useWallArt(locale:'en'|'it'='en'){
       previous.current=definition;
       draftRef.current=definitionDrafts(definition);setDrafts(draftRef.current);
     }
-    if(saved&&definitionDigest(definition)===definitionDigest(geometryDefinition(saved))&&snapshot.status==='ready'){client.current?.clearError();return;}
-    client.current?.submit(withPalette(definition));
+    if(saved&&'palette' in saved&&definition.generatorVersion===4&&Object.keys(localRef.current??stored).length&&
+      (['width','height','pitch','layout','outline','seed','straightBoundary'] as const).some(k=>saved.parameters[k]!==definition.parameters[k])){
+      if(!confirm(locale==='it'?'Eliminare le modifiche ai blocchi?':'Changing layout will clear individual block edits. Continue?')){apply(saved);return;}
+      updateBlocks({});pickBlock('');
+    }
+    const candidate=withPalette(definition);
+    if(saved&&definitionDigest(candidate)===definitionDigest(saved)&&snapshot.status==='ready'){client.current?.clearError();return;}
+    client.current?.submit(candidate);
   }catch(error){report(error);}}
   async function load(file:File|undefined){if(!file)return;const sequence=++loadSequence.current;setLoadingFile(true);
     try{if(file.size>assetFileBytes)throw new DesignError('FILE_SIZE','Design files must be at most 16 MiB.');
@@ -118,9 +150,12 @@ export function useWallArt(locale:'en'|'it'='en'){
       pendingImport.current=bytes;client.current?.submit(definition,bytes);setInputError(null);
     }catch(error){if(sequence===loadSequence.current){pendingImport.current=null;report(error);}}
     finally{if(sequence===loadSequence.current)setLoadingFile(false);}}
-  function revert(){loadSequence.current++;setLoadingFile(false);pendingImport.current=null;client.current?.cancelGeneration();apply(snapshot.accepted?.definition??initial);}
+  function revert(){loadSequence.current++;setLoadingFile(false);pendingImport.current=null;updateBlocks(null);pickBlock('');client.current?.cancelGeneration();apply(snapshot.accepted?.definition??initial);}
   let validDraft:DesignDefinition|null=null;try{validDraft=parseDefinitionDrafts(drafts,version);}catch{/* Keep invalid text editable. */}
-  const dirty=!validDraft||!saved||definitionDigest(validDraft)!==definitionDigest(geometryDefinition(saved));
+  const dirty=!validDraft||!saved||definitionDigest(validDraft)!==definitionDigest(geometryDefinition(saved))||
+    (local!==null&&JSON.stringify(blocks,Object.keys({...blocks,...stored}).sort().concat('family','height','topRatio','concavity','colour'))!==JSON.stringify(stored,Object.keys({...blocks,...stored}).sort().concat('family','height','topRatio','concavity','colour')));
+  const live=dirty&&validDraft?.generatorVersion===4&&quickPalette&&!frameDesign&&!snapshot.upgrade&&!snapshot.error&&!inputError&&snapshot.status!=='failed'
+    ?livePreview(validDraft.parameters,quickPalette,blocks):null;
   const ready=Boolean(snapshot.accepted&&snapshot.status==='ready'&&!snapshot.exporting&&!snapshot.error&&!inputError&&!dirty&&!loadingFile&&!snapshot.upgrade);
   const exportReady=ready&&!downloadHeld&&(!snapshot.accepted?.layout?.exclusionKey||snapshot.acknowledgedKey===snapshot.accepted.layout.exclusionKey);
   function save(ungenerated=false){try{
@@ -204,11 +239,23 @@ export function useWallArt(locale:'en'|'it'='en'){
       if(design!==doc.design)stage({...doc,design},'edit');return;
     }
     if(JSON.stringify(value)===JSON.stringify(palette))return;
+    if(saved&&'blocks' in saved)definitionDigest({...saved,palette:validatePalette(value)});
     client.current?.recolour(value);setInputError(null);
   }catch(error){report(error);}}
   function confirmUpgrade(){const match=snapshot.upgrade?.correspondence.find(part=>part.sourceNumber===selectedPart);client.current?.confirmUpgrade();const accepted=client.current?.snapshot.accepted;if(accepted){apply(accepted.definition);if(match)setSelectedPart(match.targetNumber);}}
   const projects=useProjects(doc,ready,stage,record);
-  return {locale,entry,projects,snapshot,drafts,version,inputError,loadingFile,dirty,ready,exportReady,validDraft,downloadHeld,change,commit,load,revert,save,releaseDownload,upgrade,confirmUpgrade,
+  function paint(colour:string){
+    if(!quickPalette)return;
+    const next={...quickPalette,bandCount:1,colours:[colour,...quickPalette.colours.slice(1)]};
+    setPalette(next);
+  }
+  function setPalette(next:ReturnType<typeof starterPalette>){
+    if(saved)recolour(next);
+    else {setFirstPalette(next);client.current?.recolour(next);}
+  }
+  const selectable=!saved||saved.modelSchemaVersion===5||saved.modelSchemaVersion===9;
+  const cells=selectable&&!snapshot.upgrade?(live??snapshot.accepted?.result)?.parts:undefined;
+  return {setPalette,cells,blockId,pickBlock,blocks,editBlock,live,quickPalette,paint,locale,entry,projects,snapshot,drafts,version,inputError,loadingFile,dirty,ready,exportReady,validDraft,downloadHeld,change,commit,load,revert,save,releaseDownload,upgrade,confirmUpgrade,
     palette,recolour,baseline,preset,newDesign:()=>projects.run(async()=>{await projects.flush();projects.activate({...fresh(source(factory)),name:'Factory'});}),fallback:(inputError||snapshot.error)&&fallback?()=>preset(fallback,true):null,
     doc,stage,record,history,resetSection,sections,undoEdit:history.past.length?()=>stage(history.past.at(-1)!,'undo'):null,
     redo:history.future.length?()=>stage(history.future.at(-1)!,'redo'):null,

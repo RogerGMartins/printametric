@@ -12,6 +12,7 @@ test('WA-ASSET AC-5/7/8: local preview, crop, failed replacement and removal',as
   await expect(page).toHaveURL(/#design$/,{timeout:120000});
   await page.setViewportSize({width:320,height:640});
   if(!await page.locator('.settings-drawer[open]').count())await page.locator('.settings-drawer > summary').click();
+  await page.locator('.design-advanced > summary').click();
   await page.getByText('Local assets',{exact:true}).press('Enter');
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   await button('Preview asset upgrade').press('Enter');

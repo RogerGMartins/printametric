@@ -122,6 +122,39 @@ export function fitPowerProfile(exponent: number, allowance: number, compact = f
   throw new DesignError('SURFACE_DOMAIN_ERROR', 'Side-profile residual exceeds the bounded polynomial route.');
 }
 
+/** Base-to-tip scale and linear height poles. Keep successful single-span fits. */
+export function fitFlank(exponent:number, allowance:number, compact=false) {
+  try {
+    const fit=fitPowerProfile(exponent,allowance,compact);
+    const degree=fit.coefficients.length-1;
+    return {degree, error:fit.error, values:[...fit.coefficients].reverse(),
+      heights:fit.coefficients.map((_,i)=>i/degree), knots:[0,1], multiplicities:[degree+1,degree+1]};
+  } catch(error) {
+    if(!(error instanceof DesignError && error.code==='SURFACE_DOMAIN_ERROR'))throw error;
+  }
+  // Fractional powers near the tip need smaller spans, not a looser tolerance.
+  const values=[1], heights=[0], knots=[0], multiplicities=[4];
+  let error=0;
+  function span(a:number,b:number,depth:number):void {
+    const h=b-a, lo=1-b, hi=1-a, p=exponent;
+    // Cubic Hermite remainder: max |f''''| h^4 / 384. At zero the
+    // smallest Bernstein pole is min(0,1-p/3) hi^p, even for p > 3.
+    const bound=8192*epsilon+(lo===0 ? Math.max(1,p/3)*hi**p :
+      Math.abs(p*(p-1)*(p-2)*(p-3))*lo**(p-4)*h**4/384);
+    if(knots.length>128 || (depth>=24 && bound>allowance))throw new DesignError('SURFACE_DOMAIN_ERROR','Side profile exceeds the bounded spline budget.');
+    if(bound>allowance){
+      const mid=(a+b)/2;
+      span(a,mid,depth+1);span(mid,b,depth+1);return;
+    }
+    error=Math.max(error,bound);
+    values.push(hi**p-h*p*hi**(p-1)/3,lo**p+h*p*lo**(p-1)/3,lo**p);
+    heights.push(a+h/3,b-h/3,b);
+    knots.push(b);multiplicities.push(b===1?4:3);
+  }
+  span(0,1,0);
+  return {degree:3,error,values,heights,knots,multiplicities};
+}
+
 /** Approximate sin(frequency*x + phase) on [start,end]. Frequency is radians/unit. */
 export function fitSine(start: number, end: number, frequency: number, phase: number, degree: number): BoundedCurve {
   if (![start, end, frequency, phase].every(Number.isFinite) || !(end > start)) throw new DesignError('SURFACE_FIT', 'Invalid trigonometric domain.');

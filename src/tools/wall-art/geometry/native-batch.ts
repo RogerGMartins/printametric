@@ -15,6 +15,7 @@ import { validateParametersV3, layoutParametersV3 } from '../model/validation-v3
 import { surfaceContourIdentity } from '../model/part-identity.ts';
 import { surfaceParameters, validateParametersV4 } from '../model/parameters-v4.ts';
 import { buildPartV3 } from './generate-v3.ts';
+import {blockParameters} from '../model/blocks.ts';
 import {imageSampler} from '../assets/image.ts';
 import {buildFrameBatch} from './frame-batch.ts';
 import { countedSurfaceKernel, surfaceWork, SURFACE_WORK_LIMITS } from './surface-work.ts';
@@ -77,7 +78,8 @@ export async function runNativeBatch(data: BatchRequest): Promise<BatchResult> {
     }
     else if(data.stage==='parts')for(const base of data.items){
       work?.beginPart();
-      const built=surface?buildPartV3(kernel,movement??surface,base,number=>work!.evaluate(number),templates,field):buildPartV2(kernel,p,base,count,templates);
+      const resolved=movement?blockParameters(movement,data.blocks?.[base.id]):surface;
+      const built=surface?buildPartV3(kernel,resolved,base,number=>work!.evaluate(number),templates,field):buildPartV2(kernel,p,base,count,templates);
       try {
         const snapshot=await archiveNative(kernel,built.solid,built.part.id);
         const {solid: _solid,...metadata}=built;

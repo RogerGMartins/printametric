@@ -38,12 +38,14 @@ export function DesignControls({editor}:{editor:WallArtEditor}){
     if(window.confirm(`Replace layout, shape, surface, movement and palette with ${item.title}? Keep the panel size.`))recipe(item,`Random ${seed}: `);
   }
   return <>
+    {editor.snapshot.accepted?.definition.modelSchemaVersion===9?<p>{editor.locale==='it'?'I progetti con modifiche individuali non supportano cornici fisiche o immagini locali.':'Individual block projects do not support mounting frames or local assets.'}</p>:<>
     <details className="layout-advanced"><summary>{text(editor.locale,"Local assets")}</summary>
       {editor.frameDesign?.generatorVersion===6?<AssetControls key={`${result?.revision}:${editor.frameDesign.image.colour}`} editor={editor} design={editor.frameDesign}/>:<><p>{editor.locale==='it'?"Usa un file SVG locale per il contorno o un’immagine PNG o JPEG per il rilievo e il colore. Conferma l’aggiornamento per iniziare.":"Use a local SVG outline or a PNG or JPEG for relief and colour. Confirm the upgrade to start."}</p><button type="button" disabled={!editor.ready} onClick={editor.upgradeAssets}>{text(editor.locale,"Preview asset upgrade")}</button></>}
     </details>
     <details className="layout-advanced"><summary>{text(editor.locale,"Frame")}</summary>
       {editor.frameDesign?<FrameControls key={result?.revision} editor={editor} design={editor.frameDesign}/>:<><p>{editor.locale==='it'?"Apri l’anteprima del generatore 5 per aggiungere una cornice di montaggio. Il progetto originale resta attivo fino alla conferma.":"Preview generator 5 to add a mounting frame. Your original stays accepted until you confirm."}</p><button type="button" disabled={!editor.ready} onClick={editor.upgrade}>{text(editor.locale,"Preview frame upgrade")}</button></>}
     </details>
+    </>}
     <details className="layout-advanced"><summary>{text(editor.locale,"Build plate and statistics")}</summary>
       {editor.frameDesign?<p>{text(editor.locale,"Set the build plate in Frame.")}</p>:<>
       <div className="parameter-grid">{(['width','depth'] as const).map(axis=><label key={axis} className="parameter-field">{text(editor.locale,"Plate")} {it?(axis==='width'?'larghezza':'profondità'):axis} (mm){preference(axis)}</label>)}</div>

@@ -8,11 +8,12 @@ import { MovementControls } from './MovementControls.tsx';
 import { DesignControls } from './DesignControls.tsx';
 import {decimalError} from './definition-drafts.ts';
 import {ProjectsDialog} from './ProjectsDialog.tsx';
+import {QuickDesign} from './QuickDesign.tsx';
 
 const layoutNames={rectangle:'Rettangolo',ellipse:'Ellisse',hexagon:'Esagono',arch:'Arco',irregular:'Irregolare',hexagonal:'Esagonale',square:'Quadrata',triangular:'Triangolare',radial:'Radiale'};
 const fields:Record<string,string>={width:'Larghezza',height:'Altezza',pitch:'Passo',gap:'Distanza',seed:'Seme della disposizione',engravingDepth:'Profondità incisione',numeralRatio:'Dimensione numeri',topRatio:'Dimensione superiore',reliefHeight:'Altezza rilievo',baseThickness:'Spessore base'};
 
-export function WallArtControls({ editor }: { editor: WallArtEditor }) {
+export function WallArtControls({ editor,children }: { editor: WallArtEditor;children?:React.ReactNode }) {
   const { snapshot, drafts, inputError } = editor;
   const it=editor.locale==='it';
   const error = inputError ?? snapshot.error;
@@ -32,7 +33,9 @@ export function WallArtControls({ editor }: { editor: WallArtEditor }) {
   })}</div>;
   return <section className="settings-group wall-art-controls" aria-labelledby="wall-art-controls-title">
     <h2 id="wall-art-controls-title" tabIndex={-1}>{editor.version>=3?it?'Forma e superficie':'Shape and surface':it?'Motivo a lame':'Blade pattern'}</h2>
+    {editor.version===4&&<QuickDesign editor={editor}/>}
     <ProjectsDialog editor={editor}/>
+    <details className="design-advanced" open={editor.version!==4||undefined}><summary>{it?'Avanzate':'Advanced'}</summary>
     {it?<p>Generatore {editor.version} · Premi Invio o esci dal campo per aggiornare. Usa la virgola per i decimali.</p>:<p>Generator {editor.version} · {editor.version===1?'Original blade geometry.':editor.version===2?'Clipped layouts with underside identification.':'Native shape and surface relief.'} Enter or leave a field to update.</p>}
     {editor.palette?<DesignControls editor={editor}/>:snapshot.accepted&&<div className="model-actions"><button type="button" disabled={!editor.ready} onClick={editor.upgrade}>{editor.version===4?(it?'Anteprima aggiornamento colore':'Preview colour upgrade'):(it?'Anteprima aggiornamento al generatore 4':'Preview upgrade to generator 4')}</button>{it?<p>Il progetto originale resta attivo fino alla conferma. {editor.version===4?'Aggiungi la tavolozza predefinita.':'Il movimento inizia senza punti.'}{editor.version<3?' La rastremazione ora agisce su entrambi gli assi.':''}{editor.version===1?' Questo aggiornamento non aggiunge incisioni sul retro.':''}</p>:<p>Your original design stays accepted until you confirm. {editor.version===4?'Add the default palette.':'Movement starts with no points.'}{editor.version<3?' Top taper now changes both axes.':''}{editor.version===1?' This direct upgrade adds no underside marks.':''}</p>}</div>}
     {editor.version>=3&&<SurfaceShapeControls editor={editor}/>}
@@ -52,9 +55,9 @@ export function WallArtControls({ editor }: { editor: WallArtEditor }) {
     <h3>{it?'File ed esportazione':'Files and export'}</h3><div className="model-actions">
       <button type="button" onClick={editor.revert}>{it?'Ripristina il modello accettato':'Revert to accepted design'}</button>
       <label className="design-file-label" htmlFor="wall-art-file">{it?'Carica modello JSON':'Load design JSON'}<input id="wall-art-file" type="file" accept=".json,application/json" disabled={snapshot.status === 'failed'} onChange={event => { void editor.load(event.target.files?.[0]); event.target.value = ''; }} /></label>
-      <button type="button" disabled={!editor.ready} onClick={() => editor.save()}>{it?'Salva modello JSON':'Save design JSON'}</button>
     </div>
-    <h3>{it?'Esporta modello assemblato':'Export assembled model'}</h3>
+    {children}</details>
+    <details className="design-export"><summary>{it?'Esporta':'Export'}</summary>
     <p>{it?'Millimetri. Pezzi separati nella posizione di montaggio, senza disposizione sul piano di stampa.':'Millimeters. Separate parts in assembly positions; no build-plate packing.'}</p>
     <div className="model-actions">
       {(['step', 'stl', '3mf'] as const).map(format => <button type="button" key={format} disabled={!editor.exportReady} onClick={() => editor.exportModel(format)}>{it?'Esporta':'Export'} {format.toUpperCase()}</button>)}
@@ -62,6 +65,7 @@ export function WallArtControls({ editor }: { editor: WallArtEditor }) {
     </div>
     {editor.downloadGroups&&<button type="button" onClick={editor.downloadGroups}>{text(editor.locale,"Download STL colour groups")}</button>}
     {editor.downloadHeld&&<><p>{it?'Il browser usa un file temporaneo. Al termine del download, libera il file prima di esportare ancora.':'The download uses a temporary browser file. After it finishes, release the file before another export.'}</p><button type="button" onClick={()=>void editor.releaseDownload()}>{text(editor.locale,"Release downloaded file")}</button></>}
+    </details>
     {snapshot.status === 'failed' && <><button type="button" onClick={editor.retry}>{text(editor.locale,"Retry generation")}</button>
       <p>{it?'CAD non disponibile. Puoi salvare i parametri validi anche senza generare il modello.':'CAD is unavailable. You can save valid parameters without a generated model.'}</p>
       <button type="button" disabled={!editor.validDraft} onClick={() => editor.save(true)}>{text(editor.locale,"Save ungenerated parameters")}</button></>}
@@ -79,7 +83,7 @@ export function WallArtNotice({ editor, review }: { editor: WallArtEditor; revie
   const it=editor.locale==='it';
   const messages:Record<typeof status,string>={'Preparing the stepped-wave design…':'Preparazione del modello…','Restoring the accepted CAD model…':'Ripristino del modello CAD accettato…','Generating model — previous valid design shown.':'Generazione in corso. È visibile il modello valido precedente.','CAD unavailable.':'CAD non disponibile.','Previous valid design shown.':'È visibile il modello valido precedente.','Upgrade preview — not accepted.':'Anteprima aggiornamento da confermare.','Model ready.':'Modello pronto.'};
   return <section className={`notice${error ? ' field-error' : ''}`} aria-label={it?'Stato del modello':'Model status'}>
-    <p>{it?messages[status]:status}{snapshot.exporting ? it?` Preparazione ${snapshot.exporting.toUpperCase()}…`:` Preparing ${snapshot.exporting.toUpperCase()} from the captured design.` : ''}{editor.loadingFile ? it?' Lettura del file…':' Reading design file…' : ''}</p>
+    <p role="status">{editor.live&&!editor.plan?(it?'Anteprima rapida · Il modello preciso serve per esportare.':'Live draft · Export unlocks when the precise model is ready.'):it?messages[status]:status}{snapshot.exporting ? it?` Preparazione ${snapshot.exporting.toUpperCase()}…`:` Preparing ${snapshot.exporting.toUpperCase()} from the captured design.` : ''}{editor.loadingFile ? it?' Lettura del file…':' Reading design file…' : ''}</p>
     {snapshot.progress&&<p aria-live="off">{it?`Avanzamento: ${snapshot.progress.completed} di ${snapshot.progress.total}`:`${snapshot.progress.stage}: ${snapshot.progress.completed} of ${snapshot.progress.total} items.`}</p>}
     {snapshot.accepted&&<p>{it?'Generatore accettato':'Accepted generator'} {snapshot.accepted.definition.generatorVersion}{'family' in snapshot.accepted.definition.parameters?` · ${snapshot.accepted.definition.parameters.family}`:''} · {snapshot.accepted.result.parts.length} {it?snapshot.accepted.result.parts.length===1?'elemento':'elementi':'parts'} · {snapshot.accepted.result.bounds.max.map((v,i)=>(v-snapshot.accepted!.result.bounds.min[i]!).toFixed(2).replace('.',it?',':'.')).join(' × ')} mm</p>}
     {overflow&&<p>{it?'Le celle intere superano il bordo nominale. Le dimensioni indicate sono quelle effettive del pannello.':'Whole-cell edge exceeds nominal size. The dimensions shown describe the actual assembly.'}</p>}

@@ -53,16 +53,16 @@ export function parseSavedDesign(bytes: Uint8Array): SavedDefinition {
   const schema=decoded && typeof decoded==='object' && 'modelSchemaVersion' in decoded && decoded.modelSchemaVersion;
   const assets=schema===7||schema===8;
   if(bytes.length>LIMITS.fileBytes&&!assets)throw new DesignError('FILE_SIZE','The design file exceeds 1 MiB.');
-  const colour=schema===5||schema===6||assets;
-  if(colour&&Object.getOwnPropertyDescriptor(decoded,'generatorVersion')?.value!==(assets?6:schema-1))throw new DesignError('VERSION','Unsupported generator for this schema.');
-  const object = exactObject(decoded, schema===6||assets?[...envelopeKeys,'palette','frame','bed',...(assets?assetKeys:[]),...(schema===8?['bindings']:[])]:colour?[...envelopeKeys,'palette']:envelopeKeys);
+  const colour=schema===5||schema===6||assets||schema===9;
+  if(colour&&Object.getOwnPropertyDescriptor(decoded,'generatorVersion')?.value!==(assets?6:schema===9?4:schema-1))throw new DesignError('VERSION','Unsupported generator for this schema.');
+  const object = exactObject(decoded, schema===6||assets?[...envelopeKeys,'palette','frame','bed',...(assets?assetKeys:[]),...(schema===8?['bindings']:[])]:colour?[...envelopeKeys,'palette',...(schema===9?['blocks']:[])]:envelopeKeys);
   if (object.format !== 'printametric-wall-art' || object.formatVersion !== 1) throw new DesignError('VERSION', 'Only wall-art format 1 is supported.');
   if (!colour && (object.modelSchemaVersion !== object.generatorVersion || ![1, 2, 3, 4].includes(object.generatorVersion as number)))
     throw new DesignError('VERSION', 'Choose an exact supported wall-art model/generator pair: 1/1, 2/2, 3/3, 4/4, 5/4, 6/5 or 7/6.');
   const keys = colour || object.generatorVersion === 4 ? PARAMETER_NAMES_V4 : object.generatorVersion === 3 ? PARAMETER_NAMES_V3 : object.generatorVersion === 2 ? PARAMETER_NAMES_V2 : PARAMETER_NAMES;
   const parameters = exactObject(object.parameters, keys.filter(name => name !== 'seed'));
   return validateSavedDefinition({ modelSchemaVersion: object.modelSchemaVersion, generatorVersion: object.generatorVersion,
-    parameters: { ...parameters, seed: object.seed }, ...(colour?{palette:object.palette}:{}),...(schema===6||assets?{frame:object.frame,bed:object.bed}:{}),
+    parameters: { ...parameters, seed: object.seed }, ...(schema===9?{blocks:object.blocks}:{}),...(colour?{palette:object.palette}:{}),...(schema===6||assets?{frame:object.frame,bed:object.bed}:{}),
     ...(schema===8?{bindings:object.bindings}:{}),...(assets?Object.fromEntries(assetKeys.map(k=>[k,object[k]])):{}) });
 }
 
@@ -77,6 +77,7 @@ export function serializeVersionedDesign(value: SavedDefinition): Uint8Array<Arr
   const { seed, ...parameters } = definition.parameters;
   return new TextEncoder().encode(JSON.stringify({ format: 'printametric-wall-art', formatVersion: 1,
     modelSchemaVersion: definition.modelSchemaVersion, generatorVersion: definition.generatorVersion, seed, parameters,
+    ...('blocks' in definition?{blocks:definition.blocks}:{}),
     ...('palette' in definition?{palette:definition.palette}:{}),...('frame' in definition?{frame:definition.frame,bed:definition.bed}:{}),
     ...('bindings' in definition?{bindings:definition.bindings}:{}),...('assets' in definition?Object.fromEntries(assetKeys.map(k=>[k,definition[k]])):{}) }, null, 2) + '\n');
 }

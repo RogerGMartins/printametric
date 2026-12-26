@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PARAMETERS_V3 } from '../src/tools/wall-art/model/parameters-v3.ts';
 import { createSurfaceField } from '../src/tools/wall-art/geometry/surface-fields.ts';
-import { fitSine, evaluateCurve, elevateCurve, multiplyLinear, fitPowerProfile } from '../src/tools/wall-art/geometry/surface-fit.ts';
+import { fitSine, evaluateCurve, elevateCurve, multiplyLinear, fitPowerProfile, fitFlank } from '../src/tools/wall-art/geometry/surface-fit.ts';
 import { createBoundaryPatches, evaluateBoundaryPatch, SURFACE_DOMAIN_LIMITS } from '../src/tools/wall-art/geometry/surface-sampling.ts';
 
 test('harmonic Cartesian and Ring polar patches bound the actual physical field', () => {
@@ -38,6 +38,23 @@ test('Bernstein interpolation bounds the interval, including between interpolati
   }
   assert.throws(() => fitSine(0, 1, Infinity, 0, 12), /domain/);
   assert.throws(() => fitSine(0, 1, 1, 0, 19), /degree/);
+});
+
+test('WS-5 curved block sides stay within 0.0002 mm across quick curvature steps', () => {
+  for (const sharpness of [.26, .9]) for (let step=10; step<=40; step++) {
+    const scale=47.5 / 2 * Math.SQRT2 * sharpness;
+    const {degree, values, heights, knots, error}=fitFlank(step/10, .0002/scale);
+    assert.ok(error*scale<=.0002);
+    for(let i=0;i<knots.length-1;i++) {
+      const poles=data=>({coefficients:data.slice(i*degree,(i+1)*degree+1)});
+      for(let j=0;j<=16;j++) {
+        const t=evaluateCurve(poles(heights),j/16);
+        assert.ok(Math.abs(evaluateCurve(poles(values),j/16)-(1-t)**(step/10))<=error+1e-14);
+      }
+    }
+  }
+  assert.throws(()=>fitFlank(NaN,.0002),/profile/);
+  assert.throws(()=>fitFlank(1.5,1e-14),/budget/);
 });
 
 test('side profiles preserve straight/integer powers and bound the provisional 2.2 profile', () => {

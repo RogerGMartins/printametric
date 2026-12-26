@@ -5,6 +5,23 @@ Work order and checks: [tasks](../tasks/wall-art-workspace.md).
 
 ## Technical approach
 
+### WS-6–8 extension — approved by user
+
+Reuse QuickDesign with one explicit target. Local thumbnails apply a block
+profile at its own position; the global surface remains intact. Use stable
+cell identity for sparse property overrides. Validate a new saved version,
+require confirmed migration for old files, and resolve properties before
+both live sampling and precise construction. Check clearance, material
+assignments and export agreement before enabling output. Extend live layout,
+movement and border support before exposing each matching shortcut.
+See [tasks](../tasks/wall-art-workspace.md).
+
+### Approved workspace
+
+WS-5 approved by the request to implement simplification and instant tuning.
+Reuse validated drafts and the surface field for a bounded display mesh.
+Keep the draft outside accepted history and all output paths.
+
 1. **Measure and shrink the startup job.** Compare old and new factory definitions
    on the same browser and machine. Record cold page load to accepted preview and
    CAD job elapsed time separately. Use a single factory definition for fresh

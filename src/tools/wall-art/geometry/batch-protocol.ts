@@ -25,7 +25,7 @@ export interface ArchivedPart {
 }
 export type BatchRequest = { parameters: ParametersV2 | ParametersV3 | ParametersV4; generatorVersion?: 2 | 3 | 4;
   operationLimit?: number; evaluationLimit?: number; module: WebAssembly.Module; reservation: number } & (
-  { stage:'frame';items:[FrameJob] } | { stage: 'partition'; items: Cell[];custom?:CustomOutline } | { stage: 'parts'; items: BaseContour[];
+  { stage:'frame';items:[FrameJob] } | { stage: 'partition'; items: Cell[];custom?:CustomOutline } | { stage: 'parts'; items: BaseContour[];blocks?:import('../model/blocks.ts').Blocks;
     image?:{asset:import('../assets/image.ts').ImageAsset;settings:import('../assets/settings.ts').AssetFields['image']} } |
   { stage: 'clearance'; items: [ArchivedPart, ArchivedPart][] } | { stage: 'step'; items: ArchivedPart[] });
 export interface BatchResult {

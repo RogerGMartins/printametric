@@ -98,6 +98,27 @@ legend { font-size: 12px; color: var(--secondary); margin-bottom: 8px; }
 .surface-shape-controls > section { min-width: 0; }
 .surface-shape-controls input[type="range"] { width: 100%; min-height: 44px; padding: 0; accent-color: var(--accent); }
 .wall-art-controls h3 { font-size: 13px; margin-top: 24px; }
+.quick-design { display:grid; gap:8px; }
+.quick-design summary { cursor:pointer; padding:10px 0; font-weight:600; }
+.quick-design select { min-width:0; max-width:66%; padding:7px; }
+.quick-design input[type=color] { min-width:0; width:36px; height:36px; padding:2px; }
+.quick-design .quick-row + .quick-row { margin-top:6px; }
+.quick-design .motion-pad { width:100%; height:108px; touch-action:none; background:radial-gradient(circle,var(--accent) 6px,transparent 7px) no-repeat var(--selected); background-size:20px 20px; }
+.quick-label { display:flex; align-items:center; justify-content:space-between; margin-top:12px; font-variant-numeric:tabular-nums; }
+.quick-label:first-child { margin-top:0; }
+.quick-label button { border:none; color:var(--accent); padding:0 4px; }
+.quick-row { display:flex; gap:5px; }
+.quick-row button { flex:1; min-width:0; padding:6px 1px; font-size:12px; }
+.quick-row svg { display:block; width:90%; margin:0 auto 5px; }
+.quick-row button:is(:hover,[aria-pressed=true]) { color:var(--accent); background:var(--selected); border-color:var(--accent); }
+.quick-row button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--accent); }
+.quick-design input[type=range] { width:100%; min-height:40px; margin:0; }
+.swatches button { padding:5px; border-color:transparent; }
+.swatches span { display:block; height:32px; border-radius:3px; border:1px solid var(--boundary); }
+.design-advanced,.design-export { margin-top:12px; }
+.design-advanced>summary,.design-export>summary { padding:14px 12px; cursor:pointer; border-radius:5px; font-weight:600; }
+.design-advanced>summary { border:1px solid var(--line); }
+.design-export>summary { background:var(--accent); color:var(--surface); }
 .parameter-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr)); gap: 16px; margin-top: 16px; }
 .parameter-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .parameter-field input,.parameter-field select,.part-lookup input { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--boundary); border-radius: 4px; background: var(--surface); color: var(--text); caret-color: var(--accent); font-variant-numeric: tabular-nums; }

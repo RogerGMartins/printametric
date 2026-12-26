@@ -79,8 +79,9 @@ export function ProjectsDialog({editor}:{editor:WallArtEditor}){
   const error=s.error&&<p role="alert">{it?italianFailure(s.error)??<>Errore del progetto (in inglese): <span lang="en">{s.error}</span></>:s.error}</p>;
   return <>
     <div className="model-actions"><button onClick={visit}>{text(editor.locale,"Projects")}</button>
-      <button disabled={disabled||!editor.redo} onClick={()=>editor.redo?.()}>{text(editor.locale,"Redo edit")}</button>
-      {!editor.palette&&<button disabled={disabled||!editor.undoEdit} onClick={()=>editor.undoEdit?.()}>{text(editor.locale,"Undo edit")}</button>}
+      <button disabled={!editor.ready} onClick={()=>editor.save()}>{it?'Salva modello JSON':'Save design JSON'}</button>
+      {editor.redo&&<button disabled={disabled} onClick={()=>editor.redo?.()}>{text(editor.locale,"Redo edit")}</button>}
+      {!editor.palette&&editor.undoEdit&&<button disabled={disabled} onClick={()=>editor.undoEdit?.()}>{text(editor.locale,"Undo edit")}</button>}
     </div>{info}
     {editor.history.evicted&&<p>{text(editor.locale,"Older undo steps were removed to stay within memory limits.")}</p>}
     {error}

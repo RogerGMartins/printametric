@@ -4,7 +4,7 @@ import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { MOUSE, TOUCH, OrthographicCamera, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { ModelResult } from '../../../shared/geometry/types.ts';
+import type { DisplayModel as ModelResult } from './live-preview.ts';
 
 function fallback(locale:'en'|'it'){return locale==='it'?<div className="empty-preview"><h2>Anteprima 3D non disponibile</h2><p>Quando il motore CAD è pronto puoi modificare le impostazioni, verificare il modello ed esportarlo.</p></div>:<div className="empty-preview"><h2>3D preview unavailable</h2><p>Model settings, validation, and exports remain available when CAD is ready.</p></div>;}
 class PreviewBoundary extends Component<{ locale: 'en'|'it'; children: ReactNode }, { failed: boolean }> {
@@ -14,10 +14,18 @@ class PreviewBoundary extends Component<{ locale: 'en'|'it'; children: ReactNode
 }
 const cameraActions = ['Fit view','Front view','Isometric view','Rotate left','Rotate right','Zoom in','Zoom out','Side view','Pitch up','Pitch down','Pan left','Pan right','Pan up','Pan down'] as const;
 type CameraAction=typeof cameraActions[number];
-function Scene({ result, action, wire, light, offset, pan }: { result: ModelResult; action: { name: CameraAction; sequence: number };wire:boolean;light:number|null;offset:number;pan:boolean }) {
+type Selection={id:string;pick:(id:string)=>void;centre?:{x:number;y:number;move:(x:number,y:number)=>void;commit:()=>void}|undefined}|undefined;
+function Scene({ result, action, wire, light, offset, pan, selection }: { result: ModelResult; action: { name: CameraAction; sequence: number };wire:boolean;light:number|null;offset:number;pan:boolean;selection?:Selection }) {
   const { camera, gl, size, invalidate } = useThree();
   const [controls, setControls] = useState<OrbitControls | null>(null);
   const consumedAction = useRef<{ camera: OrthographicCamera; sequence: number } | null>(null);
+  const previousFit=useRef(0);
+  const dragging=useRef(false),centre=selection?.centre;
+  useEffect(()=>{
+    function cancel(){dragging.current=false;if(controls)controls.enabled=true;}
+    gl.domElement.addEventListener('pointercancel',cancel);
+    return()=>{cancel();gl.domElement.removeEventListener('pointercancel',cancel);};
+  },[gl,controls,Boolean(centre)]);
   useEffect(() => {
     camera.up.set(0, 0, 1);
     const orbit = new OrbitControls(camera, gl.domElement);
@@ -59,6 +67,9 @@ function Scene({ result, action, wire, light, offset, pan }: { result: ModelResu
         camera.position.add(delta);controls.target.add(delta);
       }
     }
+    if(consumedAction.current?.camera===camera&&consumedAction.current.sequence===action.sequence&&previousFit.current>0&&fit<previousFit.current*.85)
+      camera.zoom*=fit/previousFit.current;
+    previousFit.current=fit;
     consumedAction.current = { camera, sequence: action.sequence };
     // Enclose the current bounds even when a smaller model retains the old camera
     // distance and orbit target. This also covers subsequent pointer rotations.
@@ -73,12 +84,29 @@ function Scene({ result, action, wire, light, offset, pan }: { result: ModelResu
     <gridHelper args={[span*1.6,16,0x7285a5,0x8494ae]} rotation={[Math.PI/2,0,0]}
       position={[(min[0]+max[0])/2,(min[1]+max[1])/2,min[2]-0.1]}
       material-transparent material-opacity={0.38} material-depthWrite={false}/>
-    <Parts result={result} wire={wire} offset={offset}/>
+    <Parts result={result} wire={wire} offset={offset} selection={selection}/>
+    {centre&&<mesh position={[centre.x,centre.y,0]} renderOrder={100}
+      onPointerDown={event=>{
+        if(!controls||event.button!==0)return;
+        event.stopPropagation();(event.target as Element).setPointerCapture(event.pointerId);
+        controls.enabled=false;dragging.current=true;
+      }} onPointerMove={event=>{
+        const {origin,direction}=event.ray;
+        if(!dragging.current||Math.abs(direction.z)<.01)return;
+        event.stopPropagation();
+        centre.move(origin.x-origin.z*direction.x/direction.z,origin.y-origin.z*direction.y/direction.z);
+      }} onPointerUp={event=>{
+        if(!dragging.current)return;
+        event.stopPropagation();dragging.current=false;if(controls)controls.enabled=true;
+        (event.target as Element).releasePointerCapture(event.pointerId);centre.commit();
+      }} onClick={event=>event.stopPropagation()}>
+      <sphereGeometry args={[Math.max(5,8/camera.zoom),16,12]}/><meshBasicMaterial color="#ff7024" transparent depthTest={false}/>
+    </mesh>}
   </>;
 }
-function Parts({result,wire=false,offset=0}:{result:ModelResult;wire?:boolean;offset?:number}){
+function Parts({result,wire=false,offset=0,selection}:{result:ModelResult;wire?:boolean;offset?:number;selection?:Selection}){
   return <>{result.parts.map((part,i) => <group key={`${result.revision}-${part.id}`} position={[part.translation[0],part.translation[1],part.translation[2]+offset*(i%2)]}>
-      {(wire?[false,true]:[false]).map(edges=><mesh key={String(edges)}><bufferGeometry onUpdate={geometry => geometry.computeVertexNormals()}>
+      {(wire||selection?.id===part.id?[false,true]:[false]).map(edges=><mesh key={String(edges)} onClick={event=>{event.stopPropagation();if(event.delta<=3&&event.button===0)selection?.pick(part.id);}}><bufferGeometry onUpdate={geometry => geometry.computeVertexNormals()}>
         <bufferAttribute attach="attributes-position" args={[part.mesh.positions, 3]} />
         <bufferAttribute attach="index" args={[part.mesh.indices, 1]} />
       </bufferGeometry>{edges?<meshBasicMaterial color="#192636" wireframe/>:<meshStandardMaterial polygonOffset={wire} polygonOffsetFactor={1} polygonOffsetUnits={1} color={part.material?.colour??'#b5bcc7'} roughness={0.85} flatShading />}</mesh>)}
@@ -122,7 +150,7 @@ function Wall({result,height}:{result:ModelResult;height:number}){
     <group position={[-(min[0]+max[0])/2,height-1200-(min[1]+max[1])/2,-min[2]]}><Parts result={result}/></group>
   </>;
 }
-export function WallArtPreview({ result,locale }: { result: ModelResult | null;locale:'en'|'it' }) {
+export function WallArtPreview({ result,locale,selection }: { result: ModelResult | null;locale:'en'|'it';selection?:Selection }) {
   const [action, setAction] = useState({ name: 'Fit view' as CameraAction, sequence: 0 });
   const [contextLost, setContextLost] = useState(false);
   const [pan,setPan]=useState(false),[tools,setTools]=useState(false);
@@ -136,7 +164,7 @@ export function WallArtPreview({ result,locale }: { result: ModelResult | null;l
     <div className="model-canvas" role="img" aria-label={locale==='it'?`Pannello assemblato, ${result.parts.length} parti separate. Millimetri.`:`Wall art assembly, ${result.parts.length} separate parts. Millimeters.`}>
       {contextLost ? <>{fallback(locale)}<button onClick={()=>setContextLost(false)}>{text(locale,"Restore preview")}</button></> : <PreviewBoundary locale={locale}><Canvas orthographic frameloop="demand" dpr={[1, 2]} gl={{ preserveDrawingBuffer: true }} fallback={fallback(locale)}
         onCreated={({ gl }) => { gl.domElement.addEventListener('webglcontextlost', () => setContextLost(true), { once: true }); }}>
-        <Scene result={result} action={action} pan={pan} wire={wire} light={presentation?light:null} offset={exploded?distance:0}/>
+        <Scene result={result} action={action} pan={pan} wire={wire} light={presentation?light:null} offset={exploded?distance:0} selection={selection}/>
       </Canvas></PreviewBoundary>}
     </div>
     <div className="camera-actions" role="group" aria-label={text(locale,"Preview camera")}>

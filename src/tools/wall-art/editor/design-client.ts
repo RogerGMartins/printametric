@@ -16,8 +16,12 @@ import type { exportLayout } from './layout-export.ts';
 function assign(definition:DesignDefinition,result:ModelResult){
   if(!('palette' in definition))return result;
   const {palette,parameters:{width,height}}=definition;
+  const blocks='blocks' in definition?definition.blocks:{};
+  const colours=[...new Set(Object.values(blocks).flatMap(b=>b.colour?[b.colour]:[]))].sort();
   return {...result,parts:result.parts.map(part=>{
     if(!Number.isFinite(part.surfaceMean))throw new DesignError('SAMPLE','Missing surface sample. Regenerate the design.');
+    const colour=blocks[part.id]?.colour;
+    if(colour){const slot=palette.bandCount+1+colours.indexOf(colour);return {...part,material:{slot,colour,label:`Block ${slot}`}};}
     const slot=definition.generatorVersion===6&&definition.image.colour?imageBand(part.imageMean!,palette):bandFor(palette,part.id,part.surfaceMean!,part.translation,width,height);
     return {...part,material:{slot,colour:palette.colours[slot-1]!,label:palette.labels[slot-1]!}};
   })};
@@ -57,7 +61,12 @@ export class DesignClient {
   start(){this.submit({modelSchemaVersion:5,generatorVersion:4,parameters:{...STARTER_PARAMETERS},palette:starterPalette()});}
   recolour(value:unknown,metadata?:DesignDefinition){
     const accepted=this.snapshot.accepted;
-    if(!accepted||!('palette' in accepted.definition)||this.snapshot.upgrade)return;
+    if(!accepted){
+      const job=this.pending;
+      if(job&&!job.originalBytes&&'palette' in job.definition)job.definition={...job.definition,palette:validatePalette(value)};
+      return;
+    }
+    if(!('palette' in accepted.definition)||this.snapshot.upgrade)return;
     const palette=validatePalette(value),definition=metadata??{...accepted.definition,palette};
     if(metadata&&definitionDigest(metadata)!==accepted.result.digest)throw Error('Colour changes must preserve geometry.');
     const result=assign(definition,accepted.result);
@@ -122,7 +131,7 @@ export class DesignClient {
     const reservedBytes=old&&!old.layout?LIMITS.memoryBytes+old.result.budget.wasmBytes+old.result.budget.meshBytes*4:0;
     const host={...this.host,reservedBytes,progress:(progress:LayoutProgress)=>{if(sequence===this.sequence&&!controller.signal.aborted)this.publish({progress});}};
     const design=candidate.definition;
-    void generateLayout(design.parameters,++this.revision,this.snapshot.accepted?.layout??null,host,controller.signal,'frame' in design?4:design.generatorVersion,'frame' in design?design:undefined).then(layout=>{
+    void generateLayout(design.parameters,++this.revision,this.snapshot.accepted?.layout??null,host,controller.signal,'frame' in design?4:design.generatorVersion,'frame' in design?design:undefined,'blocks' in design?design:undefined).then(layout=>{
       if(this.disposed||sequence!==this.sequence)return;
       this.generation=null;this.pending=null;
       if(candidate.upgrade){

@@ -6,6 +6,12 @@ Keep the existing Gridline colors, themes, routes, and design controls.
 
 ## Editor layout
 
+- **WS-5 — Quick design.** Start with visual style, size, relief height,
+  colour and Randomize. Keep technical controls under Advanced. On the
+  starter grid show a labelled live draft during edits, including before
+  pointer release. Show precise geometry on acceptance. Save and export
+  require the accepted revision. Invalid drafts retain the accepted view.
+
 ```text
 Printametric        Design · existing workspace views           Theme · Help
 Model settings    | Design · 3D / Numbered plan       | View tools (when open)
@@ -45,5 +51,22 @@ Files & export    | Orbit / Pan · Fit view             |
 **Decision, 2026-12-25:** The user confirmed that movement is preview-only.
 The camera moves around the model and its reference plane; saved coordinates,
 part placement, and exports do not change.
+
+## Quick editing extension (approved)
+
+- **WS-6 — Both scopes (user choice).** Start on All blocks. Click or tap a
+  piece, or choose its number by keyboard, to highlight it and reuse the same
+  style thumbnails for that piece. Dragging the camera must not select.
+  Show height, sharpness, colour and Reset block. Escape or Done returns to
+  All blocks. Spacing affects neighbours and stays global.
+- **WS-7 — Creative controls.** Summarize collapsed Shape, Frame & layout,
+  Colours and Movement sections. Include palettes and distribution, movement
+  presets with draggable centre, silhouette separately from physical border,
+  density, spacing and selective randomization with undo. Every exposed quick
+  control must update the live draft during input, including on touch.
+- **WS-8 — Inheritance.** Only explicitly edited properties stay
+  local. Preserve them through global edits, undo, save, reload and printable
+  output. Warn before a layout change would remove edits; allow cancellation.
+  Never transfer an edit by part number alone.
 
 See the [technical plan](../plans/wall-art-workspace.md).

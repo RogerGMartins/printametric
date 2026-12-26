@@ -21,10 +21,20 @@ export type FrameDesign={modelSchemaVersion:6;generatorVersion:5;parameters:Para
 import {assetKeys,validateAssets,type AssetFields} from '../assets/settings.ts';
 import {validateBindings,type Bindings} from '../integrations/materials.ts';
 export type AssetDesign=Omit<FrameDesign,'modelSchemaVersion'|'generatorVersion'>&AssetFields&{generatorVersion:6}&({modelSchemaVersion:7}|{modelSchemaVersion:8;bindings:Bindings});
-export type SavedDefinition = DesignDefinition | ColourDesign | FrameDesign | AssetDesign;
+import {validateBlocks,type Blocks} from './blocks.ts';
+export type BlockDesign=Omit<ColourDesign,'modelSchemaVersion'>&{modelSchemaVersion:9;blocks:Blocks};
+export type SavedDefinition = DesignDefinition | ColourDesign | FrameDesign | AssetDesign | BlockDesign;
 
 export function validateSavedDefinition(value: unknown): SavedDefinition {
   const schema=value && typeof value==='object' && Object.getOwnPropertyDescriptor(value,'modelSchemaVersion')?.value;
+  if(schema===9){
+    const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette','blocks']);
+    if(d.generatorVersion!==4)throw new DesignError('VERSION','Schema 9 requires generator 4.');
+    const parameters=validateParametersV4(d.parameters),palette=validatePalette(d.palette),blocks=validateBlocks(d.blocks,parameters);
+    const local=new Set(Object.values(blocks).flatMap(b=>b.colour?[b.colour]:[]));
+    if(local.size+palette.bandCount>8)throw new DesignError('PARAMETER','Use at most eight palette bands and individual block colours combined.');
+    return {modelSchemaVersion:9,generatorVersion:4,parameters,palette,blocks};
+  }
   if(schema===7||schema===8){
     const d=exactObject(value,['modelSchemaVersion','generatorVersion','parameters','palette','frame','bed',...assetKeys,...(schema===8?['bindings']:[])]);
     if(d.generatorVersion!==6)throw new DesignError('VERSION',`Schema ${schema} requires generator 6.`);
@@ -68,6 +78,7 @@ export function definitionDigest(definition: SavedDefinition): string {
   // Image colour uses retained footprint means, just like a palette change.
   if(d.generatorVersion===6)return `wa-7-6:${JSON.stringify([d.parameters,d.frame,d.bed,d.outlineAssetId,d.outlineFit,d.imageAssetId,{...d.image,colour:false}])}`;
   if(d.generatorVersion===5)return `wa-6-5:${JSON.stringify([d.parameters,d.frame,d.bed])}`;
+  if('blocks' in d)return `wa-9-4:${JSON.stringify([d.parameters,d.blocks])}`;
   if (d.generatorVersion === 4) return `wa-4-4:${JSON.stringify(d.parameters)}`;
   if (d.generatorVersion === 1) return parameterDigest(d.parameters);
   if (d.generatorVersion === 2) return `wa-2-2:${PARAMETER_NAMES_V2.map(name => d.parameters[name]).join(',')}`;

@@ -13,6 +13,8 @@ import type { DesignDefinition, SavedDefinition } from '../../src/tools/wall-art
 
 const small:Extract<DesignDefinition,{generatorVersion:3}>={modelSchemaVersion:3,generatorVersion:3,parameters:{...DEFAULT_PARAMETERS_V3,width:100,height:100,topRatio:.8}};
 async function load(page:Page,definition:SavedDefinition){
+  if(await page.locator('.design-advanced:not([open]) > summary').isVisible())await page.locator('.design-advanced > summary').click();
+  if(await page.locator('.design-export:not([open]) > summary').isVisible())await page.locator('.design-export > summary').click();
   await page.getByLabel('Load design JSON').setInputFiles({name:'design.json',mimeType:'application/json',buffer:Buffer.from(serializeVersionedDesign(definition))});
   await expect(page.getByRole('button',{name:'Save design JSON',exact:true})).toBeEnabled({timeout:120000});
 }

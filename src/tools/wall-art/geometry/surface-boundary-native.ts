@@ -8,7 +8,7 @@ import { nativeBoolean, nativeExtrude, nativeScale, nativeTranslate, requireSoli
 import { nativeResources } from './native-resources.ts';
 import { createBoundaryPatches } from './surface-sampling.ts';
 import { createSurfaceField } from './surface-fields.ts';
-import { fitPowerProfile } from './surface-fit.ts';
+import { fitFlank } from './surface-fit.ts';
 import { reduceBoundaryCurve } from './surface-boundary-curve.ts';
 import type { BoundaryWork } from './surface-boundary-reparameterize.ts';
 import { rectangleSurfaceMoments } from './surface-moments.ts';
@@ -128,11 +128,14 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
       faces.push(reach ? own(nativeTranslate(kernel,item,dx,dy,0)) : item);
     }
     const freeEdges = topSewing.NbFreeEdges(); progress(`top-sewn-${freeEdges}-boundary-edges`);
-    const profile = fitPowerProfile(parameters.concavity, .0002 / (radius * Math.max(1 - parameters.topRatio, .000001)), !!footprint);
-    const profileValues = [...profile.coefficients].reverse(), verticalDegree = profileValues.length - 1;
+    const profile = fitFlank(parameters.concavity, .0002 / (radius * Math.max(1 - parameters.topRatio, .000001)), !!footprint);
+    const {values:profileValues,degree:verticalDegree} = profile;
     if (reach) {
       const scales = profileValues.map(v => parameters.topRatio + (1-parameters.topRatio)*v);
-      const rate = verticalDegree * Math.max(...scales.slice(1).map((v,i)=>Math.abs(v-scales[i]!)));
+      const rate = verticalDegree * Math.max(...scales.slice(1).map((v,i)=>{
+        const span=Math.floor(i/verticalDegree);
+        return Math.abs(v-scales[i]!)/(profile.knots[span+1]!-profile.knots[span]!);
+      }));
       const drift = (reach + radius*rate)*parameters.topRatio/Math.min(...scales);
       if (!(minimumHeight > drift*Math.hypot(slopeX,slopeY)*(1-parameters.stepBlend)+physicalHeightErrorMm))
         throw Error('Continuous footprint cannot certify unfolded flanks. Reduce lean or depth.');
@@ -141,7 +144,7 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
     if (footprint && profileValues.some(value => {
       const scale = parameters.topRatio + (1 - parameters.topRatio) * value; return scale <= 0 || scale > 1;
     })) throw Error('Continuous flank profile cannot certify contained scale factors.');
-    const [v, vm] = knots([0, 1], [verticalDegree + 1, verticalDegree + 1]);
+    const [v, vm] = knots(profile.knots, profile.multiplicities);
     for (let edgeIndex = 1; edgeIndex <= freeEdges; edgeIndex++) {
       const edge = own(topSewing.FreeEdge(edgeIndex)); if (kernel.BRep_Tool.Degenerated(edge)) continue;
       const envelope = own(kernel.BRep_Tool.Curve(edge));
@@ -152,18 +155,19 @@ export function buildBoundarySurface(kernel: Kernel, input: unknown, { width = 4
         : { curve: null, boundMm: 0, originalPoles: original.NbPoles() };
       const curve = reduced.curve ? own(reduced.curve) : original;
       maximumBoundaryReductionMm = Math.max(maximumBoundaryReductionMm, reduced.boundMm); originalBoundaryPoles += reduced.originalPoles;
-      const count = curve.NbPoles(); poles += count * (verticalDegree + 1);
+      const count = curve.NbPoles(); poles += count * profileValues.length;
       boundaryCurves.push({ originalPoles: reduced.originalPoles, poles: count, degree: curve.Degree(), rational: curve.IsRational() });
       progress(`boundary-${edgeIndex}-poles-${reduced.originalPoles}-to-${count}-degree-${curve.Degree()}-total-${poles}`);
       if (poles > 4096) throw Error('Shared-boundary flank control points exceed the 4096-pole budget.');
-      const net = own(new kernel.NCollection_Array2_gp_Pnt(1, count, 1, verticalDegree + 1));
-      const weights = own(new kernel.NCollection_Array2_double(1, count, 1, verticalDegree + 1));
+      const net = own(new kernel.NCollection_Array2_gp_Pnt(1, count, 1, profileValues.length));
+      const weights = own(new kernel.NCollection_Array2_double(1, count, 1, profileValues.length));
       for (let i = 1; i <= count; i++) {
         const boundary = curve.Pole(i);
-        try { for (let j = 0; j <= verticalDegree; j++) {
+        try { for (let j = 0; j < profileValues.length; j++) {
           const scaling = parameters.topRatio + (1 - parameters.topRatio) * profileValues[j]!;
-          const point = new kernel.gp_Pnt(origin[0] + (boundary.X() - origin[0]) * scaling / parameters.topRatio + dx*j/verticalDegree,
-            origin[1] + (boundary.Y() - origin[1]) * scaling / parameters.topRatio + dy*j/verticalDegree, baseZ + (boundary.Z() - baseZ) * j / verticalDegree);
+          const height=profile.knots.length===2?j:profile.heights[j]!, divisor=profile.knots.length===2?verticalDegree:1;
+          const point = new kernel.gp_Pnt(origin[0] + (boundary.X() - origin[0]) * scaling / parameters.topRatio + dx*height/divisor,
+            origin[1] + (boundary.Y() - origin[1]) * scaling / parameters.topRatio + dy*height/divisor, baseZ + (boundary.Z() - baseZ) * height / divisor);
           try { net.SetValue(i, j + 1, point); weights.SetValue(i, j + 1, curve.Weight(i)); } finally { point.delete(); }
         } } finally { boundary.delete(); }
       }

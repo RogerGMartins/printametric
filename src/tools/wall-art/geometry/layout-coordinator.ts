@@ -28,7 +28,8 @@ export interface LayoutHost {
 }
 
 export async function generateLayout(value: unknown, revision: number, accepted: LayoutSnapshot | null,
-  host: LayoutHost, signal: AbortSignal, generatorVersion: 2 | 3 | 4 = 2,design?:FrameDesign|AssetDesign): Promise<LayoutSnapshot> {
+  host: LayoutHost, signal: AbortSignal, generatorVersion: 2 | 3 | 4 = 2,design?:FrameDesign|AssetDesign,local?:import('../model/definition.ts').BlockDesign): Promise<LayoutSnapshot> {
+  const localDigest=local?definitionDigest(local):undefined;
   if(generatorVersion!==2&&generatorVersion!==3&&generatorVersion!==4)throw new DesignError('VERSION','Unsupported layout generator.');
   const movement=generatorVersion===4?validateParametersV4(value):null;
   const surface=movement?surfaceParameters(movement):generatorVersion===3?validateParametersV3(value):null;
@@ -81,6 +82,7 @@ export async function generateLayout(value: unknown, revision: number, accepted:
             if(surface){reservedOperations+=operationLimit;reservedEvaluations+=evaluationLimit;}
             let result:BatchResult;
             try {result=await requestBatch(host.createPort,{stage,items:items.slice(start,start+batchSize),parameters,generatorVersion,module,reservation:NATIVE_BATCH_RESERVATION,
+              ...(local&&stage==='parts'?{blocks:local.blocks}:{}),
               ...(image&&stage==='parts'?{image}:{}),...(custom&&stage==='partition'?{custom}:{}),...(surface?{operationLimit,evaluationLimit}:{})} as BatchRequest,job.signal);}
             finally{if(surface){reservedOperations-=operationLimit;reservedEvaluations-=evaluationLimit;}}
             for(const key of ['operations','triangles','retainedBytes','wasmBytes'] as const)
@@ -114,6 +116,10 @@ export async function generateLayout(value: unknown, revision: number, accepted:
       bases.forEach((base,index)=>{base.mapNumber=index+1;});
       excluded.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
     }
+    if(local){
+      const ids=new Set(bases.map(b=>b.id));
+      if(Object.keys(local.blocks).some(id=>!ids.has(id)))throw new DesignError('IDENTITY','An edited block is missing from this layout.');
+    }
     const partitionBytes=retainedBytes;
     await run('parts',bases,result=>{parts.push(...result.parts);retainedBytes+=result.retainedBytes;});
     parts.sort((a,b)=>a.part.mapNumber-b.part.mapNumber);
@@ -143,7 +149,7 @@ export async function generateLayout(value: unknown, revision: number, accepted:
     const exclusionKey=excluded.length?Array.from(new Uint8Array(await abortable(crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(excluded))),job.signal)),v=>v.toString(16).padStart(2,'0')).join(''):'';
     check();
     return {parameters,generatorVersion,bases,excluded,parts,exclusionKey,partitionBytes,retainedBytes,...(frame?{frame}:{}),
-      result:{revision,digest:definitionDigest(design??(movement?{modelSchemaVersion:4,generatorVersion:4,parameters:movement}:surface?{modelSchemaVersion:3,generatorVersion:3,parameters:surface}:{modelSchemaVersion:2,generatorVersion:2,parameters:layoutParameters})),units:'mm',parts:parts.map(item=>item.part),bounds,
+      result:{revision,digest:localDigest??definitionDigest(design??(movement?{modelSchemaVersion:4,generatorVersion:4,parameters:movement}:surface?{modelSchemaVersion:3,generatorVersion:3,parameters:surface}:{modelSchemaVersion:2,generatorVersion:2,parameters:layoutParameters})),units:'mm',parts:parts.map(item=>item.part),bounds,
         diagnostics:excluded.length?[`${excluded.length} fragments excluded. Review the numbered plan before export.`]:[],
         budget:{triangles,meshBytes,wasmBytes,elapsedMs:performance.now()-started}}};
   }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);job.abort();}

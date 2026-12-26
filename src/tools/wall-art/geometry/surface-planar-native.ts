@@ -6,7 +6,7 @@ import type { BaseContour } from './layout-metadata.ts';
 import { nativeBoolean, nativeExtrude, nativeScale, nativeTranslate, requireSolid } from './native-operations.ts';
 import { nativeResources } from './native-resources.ts';
 import { classifySpan } from './layouts/span.ts';
-import { fitPowerProfile } from './surface-fit.ts';
+import { fitFlank } from './surface-fit.ts';
 import { meshWithNativeVertices, type SurfaceMeshOptions } from './surface-vertex-mesh.ts';
 import { selectNativeAnchor } from './surface-anchor.ts';
 import { prepareFootprint, splitProfile } from './surface-footprint.ts';
@@ -45,12 +45,11 @@ export function buildPlanarFootprint(kernel: Kernel, base: BaseContour, { ratio,
     if (base.imported && (dx || dy)) throw Error('Disable tip movement to keep the imported boundary clear.');
     const topFace = own(nativeScale(kernel, local, ratio));
     if (!(topFace instanceof Face) || classifySpan(kernel, topFace).below) throw Error('Tapered top is narrower than 1.2 mm.');
-    const profile = fitPowerProfile(concavity, .0002 / (radius * Math.max(1 - ratio, .000001)));
-    const coefficients = [...profile.coefficients].reverse().map(value => ratio + (1 - ratio) * value), degree = coefficients.length - 1;
+    const profile = fitFlank(concavity, .0002 / (radius * Math.max(1 - ratio, .000001)));
+    const coefficients = profile.values.map(value => ratio + (1 - ratio) * value), {degree} = profile;
     if (Math.min(...coefficients) <= 0 || Math.max(...coefficients) > 1) throw Error('Native profile cannot certify contained scale factors.');
     const tilt = ratio * radius * Math.hypot(slopeX, slopeY), centralHeight = topHeight - baseThickness;
     if (topHeight - tilt < 1.2 || centralHeight <= tilt || topHeight + tilt > 360) throw Error('Planar footprint violates its height bounds.');
-    const derivatives = coefficients.slice(1).map((v, i) => degree * (v - coefficients[i]!));
     const prove = (sizes: number[], slopes: number[], from: number, to: number, depth: number): void => {
       const lower = Math.min(...sizes), contraction = Math.max(0, ...slopes.map(v => -v));
       // At fixed XY, translation adds -t * ratio * gradient·displacement / scale to dz/dt.
@@ -60,14 +59,19 @@ export function buildPlanarFootprint(kernel: Kernel, base: BaseContour, { ratio,
       const [s0, s1] = splitProfile(sizes), [d0, d1] = splitProfile(slopes), mid = (from + to) / 2;
       prove(s0, d0, from, mid, depth + 1); prove(s1, d1, mid, to, depth + 1);
     };
-    prove(coefficients, derivatives, 0, 1, 0);
+    for(let i=1;i<profile.knots.length;i++){
+      const a=profile.knots[i-1]!, b=profile.knots[i]!;
+      const sizes=coefficients.slice((i-1)*degree,i*degree+1);
+      prove(sizes,sizes.slice(1).map((v,j)=>degree*(v-sizes[j]!)/(b-a)),a,b,0);
+    }
     const sections: { values: number[]; a: number; b: number }[] = [];
     const divide = (values: number[], a: number, b: number, depth: number): void => {
       if (depth === 2) { sections.push({ values, a, b }); return; }
       const [left, right] = splitProfile(values), mid = (a + b) / 2; divide(left, a, mid, depth + 1); divide(right, mid, b, depth + 1);
     };
-    divide(coefficients, 0, 1, 0);
-    const poles = curves.reduce((sum, curve) => sum + curve.NbPoles() * (degree + 1) * sections.length, 0);
+    const piecewise=profile.knots.length>2;
+    divide(coefficients, 0, 1, piecewise?2:0);
+    const poles = curves.reduce((sum, curve) => sum + curve.NbPoles() * coefficients.length * sections.length, 0);
     if (poles > 4096) throw Error('Flat footprint exceeds the 4096-pole budget.');
     let cap;
     if (slopeX === 0 && slopeY === 0) cap = own(nativeTranslate(kernel, topFace, dx, dy, topHeight));
@@ -91,13 +95,13 @@ export function buildPlanarFootprint(kernel: Kernel, base: BaseContour, { ratio,
     const faces = [own(nativeTranslate(kernel, local, 0, 0, baseThickness)), cap];
     const doubles = (values: number[]) => { const a = own(new kernel.NCollection_Array1_double(1, values.length)); values.forEach((value, i) => a.SetValue(i + 1, value)); return a; };
     const integers = (values: number[]) => { const a = own(new kernel.NCollection_Array1_int(1, values.length)); values.forEach((value, i) => a.SetValue(i + 1, value)); return a; };
-    const v = doubles([0, 1]), vm = integers([degree + 1, degree + 1]);
+    const v = doubles(profile.knots), vm = integers(profile.multiplicities);
     for (const curve of curves) for (const section of sections) {
-      const net = own(new kernel.NCollection_Array2_gp_Pnt(1, curve.NbPoles(), 1, degree + 1)), weights = own(new kernel.NCollection_Array2_double(1, curve.NbPoles(), 1, degree + 1));
+      const net = own(new kernel.NCollection_Array2_gp_Pnt(1, curve.NbPoles(), 1, coefficients.length)), weights = own(new kernel.NCollection_Array2_double(1, curve.NbPoles(), 1, coefficients.length));
       for (let i = 1; i <= curve.NbPoles(); i++) {
         const boundary = curve.Pole(i);
-        try { for (let j = 0; j <= degree; j++) {
-          const t = section.a + (section.b - section.a) * j / degree;
+        try { for (let j = 0; j < coefficients.length; j++) {
+          const t = piecewise ? profile.heights[j]! : section.a + (section.b - section.a) * j / degree;
           const topZ = topHeight + ratio * (slopeX * boundary.X() + slopeY * boundary.Y());
           const point = new kernel.gp_Pnt(boundary.X() * section.values[j]! + t*dx, boundary.Y() * section.values[j]! + t*dy, baseThickness + (topZ - baseThickness) * t);
           try { net.SetValue(i, j + 1, point); weights.SetValue(i, j + 1, curve.Weight(i)); } finally { point.delete(); }

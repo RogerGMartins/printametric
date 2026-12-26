@@ -10,8 +10,105 @@ async function openLegacyDesign(page:Page){
   await page.goto('/');
   await page.getByLabel('Load design JSON').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(serializeDesign({...DEFAULT_PARAMETERS}))});
   await expect(page.getByRole('button',{name:'Preview upgrade to generator 4'})).toBeEnabled({timeout:30000});
+  await page.locator('.design-export > summary').click();
   await page.locator('.settings-drawer > summary').click();
 }
+
+test('WS-5 Blocks accepts 26% sharpness and 1.5 curvature at 43 mm',async({page})=>{
+  test.setTimeout(150000);
+  await page.goto('/');
+  const quick=page.locator('.quick-design');
+  await quick.getByRole('button',{name:'Blocks',exact:true}).click();
+  await quick.getByLabel('Curvature').fill('1.5');
+  const sharpness=quick.getByLabel('Sharpness');
+  await sharpness.fill('26');
+  await sharpness.press('Enter');
+  const save=page.getByRole('button',{name:'Save design JSON'});
+  await expect(save).toBeEnabled({timeout:120000});
+  const download=page.waitForEvent('download');await save.click();
+  const design=JSON.parse(await readFile(await (await download).path(),'utf8'));
+  expect(design.parameters).toMatchObject({family:'ridges',depth:43,topRatio:.74,concavity:1.5});
+});
+
+test('WS-7 vary movement alone, undo, and adjust the vortex centre',async({page})=>{
+  await page.goto('/');
+  const quick=page.locator('.quick-design');
+  await quick.getByText('Randomize options').click();
+  await quick.getByRole('checkbox',{name:'Shape'}).uncheck();
+  await quick.getByRole('checkbox',{name:'Movement'}).check();
+  await quick.getByRole('button',{name:'Randomize',exact:true}).click();
+  await expect(quick.getByText('Movement · Wind')).toBeVisible();
+  await expect(quick.getByRole('button',{name:'Spikes'})).toHaveAttribute('aria-pressed','true');
+  await quick.getByText('Undo variation').click();
+  await quick.getByText('Movement · None').click();
+  await quick.getByText('Vortex',{exact:true}).click();
+  const pad=quick.locator('.motion-pad');
+  await pad.press('ArrowRight');
+  await expect(pad).toHaveCSS('background-position','52% 50%');
+});
+
+test('WS-6/8 edit one block, keep its colour and height after global edits and reload',async({page})=>{
+  test.setTimeout(180000);
+  await page.goto('/');
+  const target=page.getByLabel('Editing',{exact:true});
+  const canvas=page.locator('.model-canvas canvas');
+  await canvas.click();
+  await expect(page.getByText('Done',{exact:true})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await target.selectOption({index:13});
+  const id=await target.inputValue();
+  await page.getByRole('button',{name:'Blocks',exact:true}).click();
+  await page.getByRole('button',{name:'Clay',exact:true}).click();
+  await page.getByRole('slider',{name:'Block height'}).fill('65');
+  await page.getByRole('slider',{name:'Block height'}).press('Enter');
+  await page.getByRole('button',{name:'Done',exact:true}).click();
+  await page.getByRole('button',{name:'Sage',exact:true}).click();
+  const save=page.getByRole('button',{name:'Save design JSON'});
+  await expect(save).toBeEnabled({timeout:85000});
+  const download=page.waitForEvent('download');await save.click();
+  const buffer=await readFile(await (await download).path());
+  const design=JSON.parse(buffer.toString());
+  expect(design.blocks).toEqual({[id]:{height:65,topRatio:1,concavity:1,family:'ridges',colour:'#C16D51'}});
+  expect(design.palette.colours[0]).toBe('#779581');
+  await page.reload();
+  await page.getByLabel('Load design JSON').setInputFiles({name:'block.json',mimeType:'application/json',buffer});
+  await expect(save).toBeEnabled({timeout:85000});
+  const quick=page.locator('.quick-design');
+  await quick.getByText(/Frame & layout/).click();
+  await quick.getByRole('button',{name:'Medium'}).click();
+  await expect(quick.getByRole('button',{name:'Small'})).toHaveAttribute('aria-pressed','true');
+  await expect(save).toBeEnabled();
+  await target.selectOption(id);
+  await expect(page.getByRole('slider',{name:'Block height'})).toHaveValue('65');
+  await expect(page.getByRole('button',{name:'Clay',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Reset block'}).click();
+  await expect(page.getByRole('button',{name:'Sage',exact:true})).toHaveAttribute('aria-pressed','true');
+});
+
+test('WS-5 live drag changes pixels before release and saves only final CAD',async({page})=>{
+  test.setTimeout(150000);
+  await page.goto('/');
+  await expect(page.locator('.design-advanced')).not.toHaveAttribute('open','');
+  await page.getByRole('button',{name:'Ocean',exact:true}).click();
+  await page.getByRole('button',{name:'Waves',exact:true}).click();
+  const canvas=page.locator('.model-canvas canvas');
+  await expect(canvas).toBeVisible();
+  const box=(await page.locator('#quick-height').boundingBox())!;
+  await page.mouse.move(box.x+box.width*.1,box.y+box.height/2);
+  await page.mouse.down();
+  const before=await canvas.screenshot();
+  await page.mouse.move(box.x+box.width*.45,box.y+box.height/2,{steps:5});
+  await expect.poll(async()=>before.equals(await canvas.screenshot())).toBe(false);
+  const depth=Number(await page.locator('#quick-height').inputValue());
+  const save=page.getByRole('button',{name:'Save design JSON'});
+  await expect(save).toBeDisabled();
+  await page.mouse.up();
+  await expect(save).toBeEnabled({timeout:120000});
+  const download=page.waitForEvent('download');await save.click();
+  const design=JSON.parse(await readFile(await (await download).path(),'utf8'));
+  expect(design.parameters).toMatchObject({family:'wave',depth});
+  expect(design.palette.colours[0]).toBe('#245A81');
+});
 
 // Measure the rendered silhouette, without exposing camera internals in production.
 async function silhouette(page: Page) {
@@ -137,6 +234,7 @@ test('failed kernel retains controls and allows explicit ungenerated save; Retry
   await page.route('**/*.wasm*', route => route.abort());
   await page.goto('/'); await expect(page.getByText('CAD unavailable.', { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.settings-drawer')).toHaveAttribute('open','');
+  await page.locator('.design-export > summary').click();
   await expect(page.getByRole('button', { name: 'Export STEP' })).toBeDisabled();
   const pending = page.waitForEvent('download'); await page.getByRole('button', { name: 'Save ungenerated parameters' }).click();
   expect((await pending).suggestedFilename()).toBe('wall-art-ungenerated.json');
@@ -153,6 +251,7 @@ test('CAD and exports remain usable without WebGL', async ({ page }) => {
     } as typeof original;
   });
   await page.goto('/'); await expect(page.getByText('Model ready.', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.locator('.design-export > summary').click();
   await expect(page.getByRole('heading', { name: '3D preview unavailable' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export STL' })).toBeEnabled();
 });
