@@ -113,7 +113,11 @@ test('WS-5 live drag changes pixels before release and saves only final CAD',asy
 
 // Measure the rendered silhouette, without exposing camera internals in production.
 async function silhouette(page: Page) {
-  const size = await page.locator('.model-canvas').evaluate(el => [el.clientWidth, el.clientHeight]);
+  // At DPR 1 the drawing buffer truncates fractional CSS pixels; clientHeight rounds.
+  const size = await page.locator('.model-canvas').evaluate(el => {
+    const {width, height} = el.getBoundingClientRect();
+    return [Math.floor(width), Math.floor(height)];
+  });
   await expect.poll(() => page.locator('.model-canvas canvas').evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual(size);
   return page.locator('.model-canvas canvas').evaluate(async (canvas: HTMLCanvasElement) => {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
