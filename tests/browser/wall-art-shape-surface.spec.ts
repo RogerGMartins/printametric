@@ -29,7 +29,7 @@ test('palette, weight and inspection keep accepted geometry',async({page},info)=
   const drawer=page.locator('.settings-drawer > summary');
   await load(page,{modelSchemaVersion:5,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,width:100,height:100},palette:defaultPalette()});
   const workers=page.workers();
-  await page.getByText('Colours',{exact:true}).press('Enter');
+  await page.locator('.design-advanced').getByText('Colours',{exact:true}).press('Enter');
   for(let n=1;n<=8;n++){
     await page.getByRole('combobox',{name:'Bands'}).selectOption(String(n));
     await page.getByRole('button',{name:`Band ${n}`,exact:true}).click();
@@ -58,7 +58,7 @@ test('palette, weight and inspection keep accepted geometry',async({page},info)=
 test('movement points support keyboard editing, limits and one action undo',async({page})=>{
   test.setTimeout(120000);await page.goto('/');
   await load(page,{modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,width:100,height:100,topRatio:.6}});
-  await page.getByText('Movement',{exact:true}).press('Enter');
+  await page.locator('.design-advanced').getByText('Movement',{exact:true}).press('Enter');
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   await button('Add point').press('Enter');
   await expect(page.locator('[data-handle="center"]')).toBeVisible();
@@ -76,7 +76,7 @@ test('movement handles use assembly coordinates, cancel and undo independently',
   test.setTimeout(150000);await page.goto('/');
   const points=Array.from({length:8},(_,i)=>({...newInfluence(DEFAULT_PARAMETERS_V4,`p${i}`),strength:i%2?-2:3,radius:65,fade:100,opening:i/4-1}));
   await load(page,{modelSchemaVersion:4,generatorVersion:4,parameters:{...DEFAULT_PARAMETERS_V4,points}});
-  await page.getByText('Movement',{exact:true}).press('Enter');
+  await page.locator('.design-advanced').getByText('Movement',{exact:true}).press('Enter');
   await page.getByRole('button',{name:'Select 1: swirl'}).press('Enter');
   const plan=page.locator('.plan-drawing');await expect(plan).toBeVisible();
   const drawer=page.locator('.settings-drawer > summary');await drawer.click();

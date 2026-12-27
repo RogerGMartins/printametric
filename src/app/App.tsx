@@ -38,7 +38,7 @@ export function App({ initialState, initialSystemScheme, navigation, languagePre
   const wallArt = useWallArt(locale);
   const modelFocus = useRef<string | null>(null);
   const [state, dispatch] = useReducer(transitionFoundation, initialState, initial => ({
-    ...initial, preferences: {...initial.preferences, settingsOpen: matchMedia('(min-width: 960px)').matches},
+    ...initial, preferences: {...initial.preferences, settingsOpen: window.innerWidth >= 960},
   }));
   const [systemScheme, setSystemScheme] = useState(initialSystemScheme);
   const main = useRef<HTMLElement>(null);

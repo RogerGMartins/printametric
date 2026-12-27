@@ -121,25 +121,26 @@ function Room({result,locale}:{result:ModelResult;locale:'en'|'it'}){
   useEffect(()=>{
     function sync(){
       const active=location.hash==='#design?mode=room';
-      if(active)dialog.current?.showModal();else dialog.current?.close();
+      if(!active)dialog.current?.close();
       setOpen(active);
     }
     sync();window.addEventListener('hashchange',sync);
     return ()=>window.removeEventListener('hashchange',sync);
   },[]);
-  function enter(){history.pushState({...history.state,room:true},'','#design?mode=room');dialog.current?.showModal();setOpen(true);}
+  useEffect(()=>{if(open)dialog.current?.showModal();},[open]);
+  function enter(){history.pushState({...history.state,room:true},'','#design?mode=room');setOpen(true);}
   function exit(){if(dialog.current?.open){dialog.current.close();setOpen(false);if(history.state?.room)history.back();else history.replaceState(history.state,'','#design');}}
   return <><button onClick={enter}>{text(locale,"Room view")}</button>
-    <dialog className="support-dialog room-view" ref={dialog} aria-label={text(locale,"Room view")} onCancel={e=>{e.preventDefault();exit();}}>
+    {open&&<dialog className="support-dialog room-view" ref={dialog} aria-label={text(locale,"Room view")} onKeyDown={e=>{if(e.key==='Escape')e.stopPropagation();}} onCancel={e=>{e.preventDefault();exit();}}>
       <div className="support-dialog-header"><h2>{text(locale,"Room view")}</h2><button onClick={exit}>{text(locale,"Exit")}</button><button onClick={exit}>{text(locale,"Edit panel")}</button></div>
       <p>{text(locale,"Preview only · Wall 3000 × 2400 mm · Art")} {w.toFixed(1)} × {h.toFixed(1)} mm</p>
       <label className="parameter-field">{text(locale,"Centre above floor (mm)")}<input type="number" min={0} max={2400} step={10} defaultValue={1500} onChange={e=>setHeight(e.target.valueAsNumber)}/></label>
-      {!fits?<p role="alert">{text(locale,"The art must fit on the wall. Set a height in 10 mm steps.")}</p>:open&&<div className="room-wall">
+      {!fits?<p role="alert">{text(locale,"The art must fit on the wall. Set a height in 10 mm steps.")}</p>:<div className="room-wall">
         <Canvas orthographic frameloop="demand" camera={{position:[0,0,3000],far:5000}} fallback={fallback(locale)}>
           <Wall result={result} height={height}/>
         </Canvas>
       </div>}
-    </dialog></>;
+    </dialog>}</>;
 }
 function Wall({result,height}:{result:ModelResult;height:number}){
   const {camera,size,invalidate}=useThree();

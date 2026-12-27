@@ -17,6 +17,7 @@ test('import during CAD download does not inherit the cancelled startup signal',
     await page.getByLabel('Load design JSON').setInputFiles({name:'startup.json',mimeType:'application/json',buffer:Buffer.from(bytes)});
     release();
     await expect(page.getByLabel('Panel width (mm)')).toHaveValue('100',{timeout:30000});
+    await page.locator('.design-export > summary').click();
     await expect(page.getByRole('button',{name:'Export STL',exact:true})).toBeEnabled();
   }finally{release();}
 });
@@ -59,6 +60,7 @@ test('cancelled generation and denied export quota retain the accepted design',a
   await page.getByLabel('Load design JSON').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.from(serializeVersionedDesign({...definition,parameters:{...definition.parameters,width:2000,height:2000,layout:'triangular'}}))});
   await page.getByRole('button',{name:'Cancel generation',exact:true}).click();
   await expect(page.getByLabel('Panel width (mm)')).toHaveValue('100');
+  await page.locator('.design-export > summary').click();
   await expect(page.getByRole('button',{name:'Export STL',exact:true})).toBeEnabled();
   await page.evaluate(()=>{navigator.storage.estimate=async()=>({quota:0,usage:0});});
   await page.getByRole('button',{name:'Export STL',exact:true}).click();
@@ -84,6 +86,7 @@ test('every outline and layout, numbered lookup, exclusions and disk-backed expo
     await expect(page.getByRole('button',{name:'Save design JSON',exact:true})).toBeEnabled({timeout:30000});
   }
   await expect(page.getByText(/small fragments excluded/)).toBeVisible();
+  await page.locator('.design-export > summary').click();
   await expect(page.getByRole('button',{name:'Export 3MF',exact:true})).toBeDisabled();
   await page.locator('.settings-drawer > summary').click();
   await page.getByRole('button',{name:'Numbered plan',exact:true}).press('Enter');
@@ -134,6 +137,7 @@ test('v1 bytes survive cancelled upgrades and invalid v2 imports; confirmation i
   await page.getByRole('button',{name:'Preview upgrade to generator 4'}).click();
   await page.getByRole('button',{name:'Confirm upgrade'}).click();
   await expect(page.getByLabel('Outline',{exact:true})).toHaveValue('rectangle');
+  await page.locator('.design-advanced > summary').click();
   await page.getByText('Advanced layout and identification',{exact:true}).click();
   await expect(page.getByLabel('Engraving depth (mm)')).toHaveValue('0');
   await expect(page.getByLabel('Underside orientation mark')).not.toBeChecked();

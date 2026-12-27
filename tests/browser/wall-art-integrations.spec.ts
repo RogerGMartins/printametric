@@ -51,7 +51,7 @@ test('WA-INTEGRATE AC-1–4: choose all materials and replace same-size printer'
   await page.setViewportSize({width:320,height:640});
   if(!await page.locator('.settings-drawer[open]').count())await page.locator('.settings-drawer > summary').click();
   await page.locator('.design-advanced > summary').click();
-  await page.getByText('Colours',{exact:true}).press('Enter');
+  await page.locator('.design-advanced').getByText('Colours',{exact:true}).press('Enter');
   await page.evaluate(()=>{Worker.prototype.postMessage=()=>{throw Error('Unexpected CAD request');};});
   await page.getByText(/Upgrade to schema 8/).press('Enter');
   for(const name of ['Band 1','Frame']){

@@ -52,6 +52,7 @@ test('WS-6/8 edit one block, keep its colour and height after global edits and r
   await page.goto('/');
   const target=page.getByLabel('Editing',{exact:true});
   const canvas=page.locator('.model-canvas canvas');
+  await expect(page.getByRole('button',{name:'Save design JSON'})).toBeEnabled({timeout:85000});
   await canvas.click();
   await expect(page.getByText('Done',{exact:true})).toBeVisible();
   await page.keyboard.press('Escape');
@@ -202,6 +203,7 @@ test('core controls, retained revisions, JSON recovery, camera and all assembled
   await expect(width).toHaveValue('80'); await expect(page.locator('dd').nth(1)).toHaveText('1');
   await expect(page.getByLabel('Top width ratio (ratio)')).toBeDisabled();
   expect(downloads).toEqual([]);
+  await page.locator('.design-export > summary').click();
   for (const format of ['STEP', 'STL', '3MF', 'JSON']) {
     const pending = page.waitForEvent('download');
     await page.getByRole('button', { name: format === 'JSON' ? 'Save design JSON' : `Export ${format}`, exact: true }).click();

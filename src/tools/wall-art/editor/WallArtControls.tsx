@@ -64,8 +64,8 @@ export function WallArtControls({ editor,children }: { editor: WallArtEditor;chi
       {snapshot.exporting && <button type="button" onClick={editor.cancelExport}>{text(editor.locale,"Cancel export")}</button>}
     </div>
     {editor.downloadGroups&&<button type="button" onClick={editor.downloadGroups}>{text(editor.locale,"Download STL colour groups")}</button>}
-    {editor.downloadHeld&&<><p>{it?'Il browser usa un file temporaneo. Al termine del download, libera il file prima di esportare ancora.':'The download uses a temporary browser file. After it finishes, release the file before another export.'}</p><button type="button" onClick={()=>void editor.releaseDownload()}>{text(editor.locale,"Release downloaded file")}</button></>}
     </details>
+    {editor.downloadHeld&&<><p>{it?'Il browser usa un file temporaneo. Al termine del download, libera il file prima di esportare ancora.':'The download uses a temporary browser file. After it finishes, release the file before another export.'}</p><button type="button" onClick={()=>void editor.releaseDownload()}>{text(editor.locale,"Release downloaded file")}</button></>}
     {snapshot.status === 'failed' && <><button type="button" onClick={editor.retry}>{text(editor.locale,"Retry generation")}</button>
       <p>{it?'CAD non disponibile. Puoi salvare i parametri validi anche senza generare il modello.':'CAD is unavailable. You can save valid parameters without a generated model.'}</p>
       <button type="button" disabled={!editor.validDraft} onClick={() => editor.save(true)}>{text(editor.locale,"Save ungenerated parameters")}</button></>}

@@ -4,6 +4,7 @@ test.use({locale:'it-IT',viewport:{width:320,height:640},forcedColors:'active'})
 test('WA-SUPPORT AC-3: reject ambiguous printer clearance and preserve the draft across languages',async({page})=>{
   await page.goto('/');
   await page.locator('.settings-drawer > summary').click();
+  await page.locator('.design-advanced > summary').click();
   await page.getByText('Disposizione di stampa e montaggio',{exact:true}).press('Enter');
   const clearance=page.getByLabel(/Distanza fra elementi/);
   await clearance.fill('1,200');
