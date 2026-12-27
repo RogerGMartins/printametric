@@ -52,6 +52,7 @@ test('WA-SUPPORT AC-1/3/4/7: keyboard, denied storage, reviewed copy and languag
   await page.screenshot({path:info.outputPath('it-help.png')});
   await page.keyboard.press('Escape');
   await page.locator('.settings-drawer > summary').click();
+  await page.locator('.design-advanced > summary').click();
   const width=page.locator('#wall-art-width');
   await width.fill('1,200');
   await width.press('Enter');

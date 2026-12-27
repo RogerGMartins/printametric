@@ -26,8 +26,8 @@ test('StrictMode balances subscriptions and performs no duplicate history or wri
   await expect.poll(() => page.evaluate(() => window.foundationProbe.reads)).toEqual([themeKey,'printametric.language','wall-art-autosave','wall-art-active']);
   const initial = await page.evaluate(() => window.foundationProbe);
   expect(initial.writes).toEqual([]);
-  // Shell navigation and the project share route each subscribe once.
-  expect(initial.navigationListeners).toBe(2);
+  // Shell navigation, project sharing and Room view each subscribe once.
+  expect(initial.navigationListeners).toBe(3);
   expect(initial.mediaAdds).toBeGreaterThanOrEqual(2);
   expect(initial.mediaRemoves).toBe(initial.mediaAdds - 1);
   const historyLength = await page.evaluate(() => history.length);

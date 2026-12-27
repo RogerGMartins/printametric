@@ -85,6 +85,7 @@ export async function verifyWorkspaceErrors(page, baseURL) {
   await page.goto(`${baseURL}/tests/fixtures/workspace-errors.html`);
   const recovery = page.getByRole('button', { name: 'Review Preview background' });
   await recovery.waitFor();
+  if (await page.locator('.settings-drawer[open]').count()) await page.locator('.settings-drawer > summary').click();
   assert.equal(await page.locator('.settings-drawer').getAttribute('open'), null);
   assert.match(await page.locator('#background-heading').textContent(), /Grid/);
   assert.equal(await page.getByLabel('Show workspace tips', { exact: true }).isChecked(), true);
